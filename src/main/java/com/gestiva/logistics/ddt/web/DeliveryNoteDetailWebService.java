@@ -6,6 +6,7 @@ import com.gestiva.crm.contact.repository.CustomerRepository;
 import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.logistics.ddt.repository.DeliveryNoteLineRepository;
 import com.gestiva.logistics.ddt.repository.DeliveryNoteRepository;
+import com.gestiva.sales.order.repository.SalesOrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.gestiva.common.exception.BusinessException;
@@ -22,19 +23,22 @@ public class DeliveryNoteDetailWebService {
     private final CustomerRepository customerRepository;
     private final InvoiceRepository invoiceRepository;
     private final CompanyContext companyContext;
+    private final SalesOrderRepository salesOrderRepository;
 
     public DeliveryNoteDetailWebService(
             DeliveryNoteRepository deliveryNoteRepository,
             DeliveryNoteLineRepository deliveryNoteLineRepository,
             CustomerRepository customerRepository,
             InvoiceRepository invoiceRepository,
-            CompanyContext companyContext) {
+            CompanyContext companyContext,
+            SalesOrderRepository salesOrderRepository) {
 
         this.deliveryNoteRepository = deliveryNoteRepository;
         this.deliveryNoteLineRepository = deliveryNoteLineRepository;
         this.customerRepository = customerRepository;
         this.invoiceRepository = invoiceRepository;
         this.companyContext = companyContext;
+        this.salesOrderRepository = salesOrderRepository;
     }
 
     private Long requireCompanyId() {
@@ -69,6 +73,15 @@ public class DeliveryNoteDetailWebService {
                         "Cliente non trovato nel tenant"
                 ));
 
+
+        var salesOrder = salesOrderRepository
+                .findByTenantIdAndCompanyIdAndId(
+                        tenantId,companyId,note.getSalesOrderId()
+                )
+                .orElseThrow(() -> new NotFoundException(
+                        "Ordine non trovato nel tenant"
+                ));
+
         var lines = deliveryNoteLineRepository
                 .findByTenantIdAndCompanyIdAndDeliveryNoteIdOrderByLineNoAsc(
                         tenantId,
@@ -80,6 +93,7 @@ public class DeliveryNoteDetailWebService {
         view.setId(note.getId());
         view.setCustomerId(note.getCustomerId());
         view.setSalesOrderId(note.getSalesOrderId());
+        view.setSalesOrderNumber(salesOrder.getOrderNumber());
         view.setCustomerName(customer.getName());
         view.setDdtNumber(note.getDdtNumber());
         view.setStatus(note.getStatus());

@@ -7,6 +7,7 @@ public class DeliveryNoteDetailView {
     private Long id;
     private Long customerId;
     private Long salesOrderId;
+    private String salesOrderNumber;
 
     private String customerName;
     private String ddtNumber;
@@ -197,5 +198,13 @@ public class DeliveryNoteDetailView {
 
     public void setLines(List<DeliveryNoteDetailLineView> lines) {
         this.lines = lines;
+    }
+
+    public String getSalesOrderNumber() {
+        return salesOrderNumber;
+    }
+
+    public void setSalesOrderNumber(String salesOrderNumber) {
+        this.salesOrderNumber = salesOrderNumber;
     }
 }

@@ -5,6 +5,8 @@ import com.gestiva.billing.invoice.repository.InvoiceRepository;
 import com.gestiva.common.exception.NotFoundException;
 import com.gestiva.crm.contact.repository.CustomerRepository;
 import com.gestiva.documents.pdf.PdfFormatUtils;
+import com.gestiva.logistics.ddt.repository.DeliveryNoteRepository;
+import com.gestiva.sales.order.repository.SalesOrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.gestiva.security.company.context.CompanyContext;
@@ -19,17 +21,23 @@ public class InvoiceDetailWebService {
     private final InvoiceLineRepository invoiceLineRepository;
     private final CustomerRepository customerRepository;
     private final CompanyContext companyContext;
+    private final SalesOrderRepository salesOrderRepository;
+    private final DeliveryNoteRepository deliveryNoteRepository;
 
     public InvoiceDetailWebService(
             InvoiceRepository invoiceRepository,
             InvoiceLineRepository invoiceLineRepository,
             CustomerRepository customerRepository,
-            CompanyContext companyContext) {
+            CompanyContext companyContext,
+            SalesOrderRepository salesOrderRepository,
+            DeliveryNoteRepository deliveryNoteRepository) {
 
         this.invoiceRepository = invoiceRepository;
         this.invoiceLineRepository = invoiceLineRepository;
         this.customerRepository = customerRepository;
         this.companyContext = companyContext;
+        this.salesOrderRepository = salesOrderRepository;
+        this.deliveryNoteRepository = deliveryNoteRepository;
     }
 
     public InvoiceDetailView getDetail(Long tenantId, Long invoiceId) {
@@ -48,13 +56,34 @@ public class InvoiceDetailWebService {
         var customer = customerRepository.findByTenantIdAndId(tenantId, invoice.getCustomerId())
                 .orElseThrow(() -> new NotFoundException("Cliente non trovato"));
 
+
+        var salesOrder = salesOrderRepository
+                .findByTenantIdAndCompanyIdAndId(
+                        tenantId,
+                        companyId,
+                        invoice.getSalesOrderId()
+                )
+                .orElseThrow(() -> new NotFoundException("Ordine non trovato"));
+
+        var deliveryNote = deliveryNoteRepository
+                .findByTenantIdAndCompanyIdAndId(
+                        tenantId,
+                        companyId,
+                        invoice.getDeliveryNoteId()
+                )
+                .orElseThrow(() -> new NotFoundException("DDT non trovato"));
+
+
+
         var lines = invoiceLineRepository.findByTenantIdAndInvoiceIdOrderByLineNoAsc(tenantId, invoiceId);
 
         InvoiceDetailView view = new InvoiceDetailView();
         view.setId(invoice.getId());
         view.setCustomerId(invoice.getCustomerId());
         view.setDeliveryNoteId(invoice.getDeliveryNoteId());
+        view.setDeliveryNoteNumber(deliveryNote.getDdtNumber());
         view.setSalesOrderId(invoice.getSalesOrderId());
+        view.setSalesOrderNumber(salesOrder.getOrderNumber());
         view.setCustomerName(customer.getName());
         view.setInvoiceNumber(invoice.getInvoiceNumber());
         view.setStatus(invoice.getStatus());

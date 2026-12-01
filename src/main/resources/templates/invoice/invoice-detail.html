@@ -30,8 +30,8 @@
             <a class="btn btn-outline-success"
                  th:if="${invoice.deliveryNoteId != null}"
                  th:href="@{/delivery-notes/{id}(id=${invoice.deliveryNoteId}, tenantId=${tenantId})}">
-                  <i class="bi bi-arrow-left"></i>
-                  <span>Apri DDT</span>
+                <i class="bi bi-receipt"></i>
+                <span>Apri <th:block th:text="${invoice.deliveryNoteNumber}"></th:block></span>
             </a>
             <a class="btn btn-outline-primary" th:href="@{/invoices/{id}/preview(id=${invoice.id}, tenantId=${tenantId})}">
               <i class="bi bi-eye"></i>
@@ -80,7 +80,7 @@
                 <div class="label">DDT origine</div>
                 <div class="value"
                      th:if="${invoice.deliveryNoteId != null}"
-                     th:text="${invoice.deliveryNoteId}">
+                     th:text="${invoice.deliveryNoteNumber}">
                     1
                 </div>
                 <div class="value muted"
@@ -92,7 +92,7 @@
         <div class="info-grid three-cols">
           <div class="info-box">
             <div class="label">Ordine origine</div>
-            <div class="value" th:text="${invoice.salesOrderId}">29</div>
+            <div class="value" th:text="${invoice.salesOrderNumber}">29</div>
           </div>
           <div class="info-box">
             <div class="label">Valuta</div>

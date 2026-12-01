@@ -7,7 +7,10 @@ public class InvoiceDetailView {
     private Long id;
     private Long customerId;
     private Long deliveryNoteId;
+    private String deliveryNoteNumber;
     private Long salesOrderId;
+    private String salesOrderNumber;
+
 
     private String customerName;
     private String invoiceNumber;
@@ -142,5 +145,21 @@ public class InvoiceDetailView {
 
     public void setLines(List<InvoiceDetailLineView> lines) {
         this.lines = lines;
+    }
+
+    public String getDeliveryNoteNumber() {
+        return deliveryNoteNumber;
+    }
+
+    public void setDeliveryNoteNumber(String deliveryNoteNumber) {
+        this.deliveryNoteNumber = deliveryNoteNumber;
+    }
+
+    public String getSalesOrderNumber() {
+        return salesOrderNumber;
+    }
+
+    public void setSalesOrderNumber(String salesOrderNumber) {
+        this.salesOrderNumber = salesOrderNumber;
     }
 }

@@ -7,6 +7,7 @@ public class SalesOrderDetailView {
     private Long id;
     private Long customerId;
     private Long quoteId;
+    private String quoteNumber;
     private String customerName;
     private String orderNumber;
     private String status;
@@ -188,5 +189,13 @@ public class SalesOrderDetailView {
 
     public void setInvoiceNumber(String invoiceNumber) {
         this.invoiceNumber = invoiceNumber;
+    }
+
+    public String getQuoteNumber() {
+        return quoteNumber;
+    }
+
+    public void setQuoteNumber(String quoteNumber) {
+        this.quoteNumber = quoteNumber;
     }
 }

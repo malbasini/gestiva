@@ -6,6 +6,7 @@ import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.logistics.ddt.repository.DeliveryNoteRepository;
 import com.gestiva.sales.order.repository.SalesOrderLineRepository;
 import com.gestiva.sales.order.repository.SalesOrderRepository;
+import com.gestiva.sales.quote.repository.QuoteRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.gestiva.common.exception.BusinessException;
@@ -25,7 +26,7 @@ public class SalesOrderDetailWebService {
     private final InvoiceRepository invoiceRepository;
     private final ItemRepository itemRepository;
     private final CompanyContext companyContext;
-
+    private final QuoteRepository quoteRepository;
 
 
     public SalesOrderDetailWebService(
@@ -35,7 +36,8 @@ public class SalesOrderDetailWebService {
             DeliveryNoteRepository deliveryNoteRepository,
             InvoiceRepository invoiceRepository,
             ItemRepository itemRepository,
-            CompanyContext companyContext) {
+            CompanyContext companyContext,
+            QuoteRepository quoteRepository) {
 
         this.salesOrderRepository = salesOrderRepository;
         this.salesOrderLineRepository = salesOrderLineRepository;
@@ -44,6 +46,7 @@ public class SalesOrderDetailWebService {
         this.invoiceRepository = invoiceRepository;
         this.itemRepository = itemRepository;
         this.companyContext = companyContext;
+        this.quoteRepository = quoteRepository;
     }
 
     private Long requireCompanyId() {
@@ -67,6 +70,17 @@ public class SalesOrderDetailWebService {
                 .orElseThrow(() -> new NotFoundException(
                         "Ordine non trovato nella società attiva"));
 
+
+        var quote = quoteRepository.
+                findByTenantIdAndCompanyIdAndId(
+                        tenantId,companyId,order.getQuoteId()
+                )
+                .orElseThrow(() -> new NotFoundException(
+                        "Preventivo non trovato nel tenant"
+                ));
+
+
+
         var customer = customerRepository
                 .findByTenantIdAndId(
                         tenantId,
@@ -87,6 +101,7 @@ public class SalesOrderDetailWebService {
         view.setCustomerId(customer.getId());
         view.setCustomerName(customer.getName());
         view.setQuoteId(order.getQuoteId());
+        view.setQuoteNumber(quote.getQuoteNumber());
         view.setOrderNumber(order.getOrderNumber());
         view.setStatus(order.getStatus());
         view.setCurrencyCode(order.getCurrencyCode());
