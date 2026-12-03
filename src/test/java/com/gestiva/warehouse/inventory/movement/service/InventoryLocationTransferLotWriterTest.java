@@ -18,6 +18,17 @@ import static org.mockito.Mockito.*;
 
 class InventoryLocationTransferLotWriterTest {
 
+    @org.junit.jupiter.api.BeforeEach
+    void beginAtomicTestTransaction() {
+        InventoryLocationTransferAtomicPostingTestSupport.begin();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void rollbackAtomicTestTransaction() {
+        InventoryLocationTransferAtomicPostingTestSupport.rollback();
+    }
+
+
     static final Long T=2L, C=1L, W=5L, I=10L;
     static final Long S=100L, D=200L, L=300L;
     static final LocalDate DATE=LocalDate.of(2026,12,3);
@@ -144,14 +155,13 @@ class InventoryLocationTransferLotWriterTest {
                     return header;
                 });
 
-            when(ms.registerLocationTransferMovement(
-                T,C,W,loc,I,L,DATE,"OUT",Q,null,700L,NOTES))
-                .thenReturn(701L);
+            doAnswer(InventoryLocationTransferAtomicPostingTestSupport.movementAnswer(701L)).when(ms).registerLocationTransferMovement(
+                T,C,W,loc,I,L,DATE,"OUT",Q,null,700L,NOTES);
 
-            when(ms.registerLocationTransferMovement(
+            doAnswer(InventoryLocationTransferAtomicPostingTestSupport.movementAnswer(702L)).when(ms).registerLocationTransferMovement(
                 eq(T),eq(C),eq(W),eq(D),eq(I),eq(L),eq(DATE),
                 eq("IN"),eq(Q),any(BigDecimal.class),
-                eq(700L),eq(NOTES))).thenReturn(702L);
+                eq(700L),eq(NOTES));
 
             out=movement(701L,loc,"OUT");
             in=movement(702L,D,"IN");

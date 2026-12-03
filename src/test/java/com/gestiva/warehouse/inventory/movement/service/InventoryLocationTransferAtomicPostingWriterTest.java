@@ -27,6 +27,17 @@ import static org.mockito.Mockito.*;
 
 class InventoryLocationTransferAtomicPostingWriterTest {
 
+    @org.junit.jupiter.api.BeforeEach
+    void beginAtomicTestTransaction() {
+        InventoryLocationTransferAtomicPostingTestSupport.begin();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void rollbackAtomicTestTransaction() {
+        InventoryLocationTransferAtomicPostingTestSupport.rollback();
+    }
+
+
     private static final LocalDate DATE =
             LocalDate.of(2026, 11, 24);
 
@@ -142,12 +153,12 @@ class InventoryLocationTransferAtomicPostingWriterTest {
                 return saved;
             });
 
-            when(movementService.registerLocationTransferMovement(
+            doAnswer(InventoryLocationTransferAtomicPostingTestSupport.movementAnswer(701L, 702L)).when(movementService).registerLocationTransferMovement(
                     any(), any(), any(), any(), any(),
                     isNull(), any(), any(), any(),
                     nullable(BigDecimal.class),
                     any(), nullable(String.class)
-            )).thenReturn(701L, 702L);
+            );
 
             movement(out, 701L, 100L, "OUT");
             movement(in, 702L, 200L, "IN");
@@ -327,12 +338,12 @@ class InventoryLocationTransferAtomicPostingWriterTest {
         var f = new Fixture();
         f.completePosting();
 
-        when(f.movementService.registerLocationTransferMovement(
+        doAnswer(InventoryLocationTransferAtomicPostingTestSupport.movementAnswer(701L, 701L)).when(f.movementService).registerLocationTransferMovement(
                     any(), any(), any(), any(), any(),
                     isNull(), any(), any(), any(),
                     nullable(BigDecimal.class),
                     any(), nullable(String.class)
-            )).thenReturn(701L, 701L);
+            );
 
         assertThrows(BusinessException.class, f::write);
 

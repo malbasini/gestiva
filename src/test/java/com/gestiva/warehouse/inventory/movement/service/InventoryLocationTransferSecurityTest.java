@@ -138,6 +138,36 @@ class InventoryLocationTransferSecurityTest {
                 T,C,W,S,I,L,DATE,"OUT",Q,null,TR,"SECURITY");
         }
 
+        Long authorizedPost(
+                InventoryMovementService service) {
+
+            return InventoryLocationTransferAtomicPostingTestSupport
+                    .inTransaction(() -> {
+
+                var authorizationHeader =
+                        new InventoryLocationTransfer();
+
+                authorizationHeader.setId(TR);
+                authorizationHeader.setTenantId(T);
+                authorizationHeader.setCompanyId(C);
+                authorizationHeader.setWarehouseId(W);
+                authorizationHeader.setItemId(I);
+                authorizationHeader.setLotId(L);
+                authorizationHeader.setSourceLocationId(S);
+                authorizationHeader.setTargetLocationId(D);
+                authorizationHeader.setMovementDate(DATE);
+                authorizationHeader.setQuantity(Q);
+                authorizationHeader.setOperationKey(
+                        "SECURITY-001");
+                authorizationHeader.setStatus("PENDING");
+
+                InventoryLocationTransferAtomicPostingTestSupport
+                        .open(authorizationHeader);
+
+                return post(service);
+            });
+        }
+
         void noWrites() {
             verify(movements,never()).save(any(InventoryMovement.class));
             verifyNoInteractions(valuation);
@@ -150,7 +180,7 @@ class InventoryLocationTransferSecurityTest {
             prepare();
             change.accept(header);
 
-            assertThrows(BusinessException.class,()->post(service));
+            assertThrows(BusinessException.class,()->authorizedPost(service));
 
             verify(transfers)
                 .findByTenantIdAndCompanyIdAndId(T,C,TR);
@@ -285,7 +315,7 @@ class InventoryLocationTransferSecurityTest {
         when(f.transfers.findByTenantIdAndCompanyIdAndId(T,C,TR))
             .thenReturn(Optional.empty());
 
-        assertThrows(BusinessException.class,()->f.post(service));
+        assertThrows(BusinessException.class,()->f.authorizedPost(service));
 
         verify(f.transfers)
             .findByTenantIdAndCompanyIdAndId(T,C,TR);
@@ -335,7 +365,7 @@ class InventoryLocationTransferSecurityTest {
         doThrow(new BusinessException("Lotto non valido"))
             .when(f.validator).validateNewPosting(T,I,L);
 
-        assertThrows(BusinessException.class,()->f.post(service));
+        assertThrows(BusinessException.class,()->f.authorizedPost(service));
 
         verify(f.validator).validateNewPosting(T,I,L);
 
@@ -354,7 +384,7 @@ class InventoryLocationTransferSecurityTest {
                 T,C,"LOCATION_TRANSFER",TR,"LOCATION_TRANSFER_OUT"))
             .thenReturn(true);
 
-        assertThrows(BusinessException.class,()->f.post(service));
+        assertThrows(BusinessException.class,()->f.authorizedPost(service));
 
         verify(f.movements)
             .existsByTenantIdAndCompanyIdAndReferenceTypeAndReferenceIdAndCausalCode(

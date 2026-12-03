@@ -384,8 +384,9 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 lotId
         );
 
-        // OBS-08: il writer precedente non accetta lotId.
-        // Non perdere il lotto delegando al contratto legacy.
+        // OBS-08: il Writer supporta il contratto V14.
+        // Il posting LOT resta bloccato fino alla
+        // certificazione delle protezioni residue.
         if (lotId != null) {
             throw new BusinessException(
                     "Posting LOT temporaneamente non abilitato."
@@ -400,6 +401,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 companyId,
                 warehouseId,
                 itemId,
+                lotId,
                 sourceLocationId,
                 targetLocationId,
                 quantity,

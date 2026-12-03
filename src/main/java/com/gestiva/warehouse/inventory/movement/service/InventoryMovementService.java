@@ -170,7 +170,16 @@ public class InventoryMovementService {
             );
         }
 
-        return registerMovementInternal(
+        var context =
+                InventoryLocationTransferAtomicPostingWriter
+                        .AtomicPostingContext.authorizeMovement(
+                                tenantId, companyId, warehouseId,
+                                locationId, itemId, lotId,
+                                movementDate, movementType,
+                                quantity, transferId
+                        );
+
+        Long movementId = registerMovementInternal(
                 tenantId,
                 companyId,
                 warehouseId,
@@ -187,6 +196,12 @@ public class InventoryMovementService {
                 notes,
                 true
         );
+
+        context.movementRegistered(
+                movementType, movementId
+        );
+
+        return movementId;
     }
 
     private Long registerMovementInternal(

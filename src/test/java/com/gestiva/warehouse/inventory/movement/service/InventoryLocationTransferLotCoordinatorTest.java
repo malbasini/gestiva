@@ -239,7 +239,7 @@ class InventoryLocationTransferLotCoordinatorTest {
 
             when(writer.write(
                     TENANT, COMPANY, WAREHOUSE,
-                    ITEM, SOURCE, TARGET,
+                    ITEM, null, SOURCE, TARGET,
                     QUANTITY, DATE, NOTES, KEY
             )).thenReturn(700L);
         }
@@ -419,7 +419,7 @@ class InventoryLocationTransferLotCoordinatorTest {
         order.verify(f.writer)
                 .write(
                         TENANT, COMPANY, WAREHOUSE,
-                        ITEM, SOURCE, TARGET,
+                        ITEM, null, SOURCE, TARGET,
                         QUANTITY, DATE, NOTES, KEY
                 );
 

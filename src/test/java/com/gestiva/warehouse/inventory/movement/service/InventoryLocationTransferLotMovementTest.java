@@ -210,6 +210,62 @@ class InventoryLocationTransferLotMovementTest {
                     TENANT, COMPANY, TRANSFER
             )).thenReturn(Optional.of(header));
 
+            return InventoryLocationTransferAtomicPostingTestSupport
+                    .inTransaction(() -> {
+
+                boolean validContext =
+                        ("OUT".equals(type) || "IN".equals(type))
+                        && java.util.Objects.equals(LOT, lot)
+                        && java.util.Objects.equals(TRANSFER, transferId)
+                        && (location == null || location > 0)
+                        && (!"IN".equals(type) || location != null);
+
+                if (validContext) {
+
+                    var context =
+                            InventoryLocationTransferAtomicPostingTestSupport
+                                    .open(header);
+
+                    if ("IN".equals(type)) {
+
+                        // Il test inbound simula un precedente OUT
+                        // gia registrato nella stessa operazione.
+                        // Non aggiunge scritture ai repository mock.
+
+                        var authorization =
+                                InventoryLocationTransferAtomicPostingWriter
+                                        .AtomicPostingContext.authorizeMovement(
+                                                TENANT,
+                                                COMPANY,
+                                                WAREHOUSE,
+                                                header.getSourceLocationId(),
+                                                ITEM,
+                                                LOT,
+                                                DATE,
+                                                "OUT",
+                                                QUANTITY,
+                                                TRANSFER
+                                        );
+
+                        assertSame(context, authorization);
+
+                        authorization.movementRegistered(
+                                "OUT", 699L);
+                    }
+                }
+
+                return invokeRegistration(
+                        method, location, lot, type, transferId);
+            });
+        }
+
+        private Long invokeRegistration(
+                Method method,
+                Long location,
+                Long lot,
+                String type,
+                Long transferId) {
+
             try {
 
                 return (Long) method.invoke(
