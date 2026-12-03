@@ -11,6 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import com.gestiva.warehouse.inventory.valuation.entity.InventoryLayer;
 
 /**
  * Recupera e verifica le evidenze persistite di un
@@ -107,13 +113,66 @@ public class InventoryLocationTransferPostedEvidenceService {
                         transfer.getInMovementId()
                 );
 
+        if (allocations == null || allocations.isEmpty()) {
+            throw new BusinessException(
+                    "Evidenze FIFO mancanti."
+            );
+        }
+
+        // Validare tutti gli identificativi prima
+        // di effettuare qualunque lettura sorgente.
+        Set<Long> sourceIds = new LinkedHashSet<>();
+
+        for (var allocation : allocations) {
+
+            if (allocation == null) {
+                throw new BusinessException(
+                        "Allocazione FIFO nulla."
+                );
+            }
+
+            Long sourceId = allocation.getSourceLayerId();
+
+            requireId(sourceId, "Layer sorgente");
+
+            if (!sourceIds.add(sourceId)) {
+                throw new BusinessException(
+                        "Layer sorgente duplicato nelle allocazioni."
+                );
+            }
+        }
+
+        // Recupero storico scoped, senza filtri
+        // su closed o sulla disponibilita residua.
+        List<InventoryLayer> sourceLayers =
+                new ArrayList<>(sourceIds.size());
+
+        for (Long sourceId : sourceIds) {
+
+            InventoryLayer source = layerRepository
+                    .findByTenantIdAndCompanyIdAndId(
+                            tenantId, companyId, sourceId
+                    ).orElseThrow(() -> new BusinessException(
+                            "Layer sorgente storico non trovato."
+                    ));
+
+            if (!Objects.equals(sourceId, source.getId())) {
+                throw new BusinessException(
+                        "Identita layer sorgente incoerente."
+                );
+            }
+
+            sourceLayers.add(source);
+        }
+
         InventoryLocationTransferPostedCompletenessVerifier.verify(
                 transfer,
                 out,
                 in,
                 allocations,
                 consumptions,
-                layers
+                layers,
+                sourceLayers
         );
     }
 

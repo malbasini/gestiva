@@ -70,12 +70,16 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
         final InventoryLayer layer =
                 mock(InventoryLayer.class);
 
+        final InventoryLayer source =
+                mock(InventoryLayer.class);
+
         Fixture() {
             when(transfer.getId()).thenReturn(700L);
             when(transfer.getTenantId()).thenReturn(2L);
             when(transfer.getCompanyId()).thenReturn(1L);
             when(transfer.getWarehouseId()).thenReturn(5L);
             when(transfer.getItemId()).thenReturn(10L);
+            when(transfer.getLotId()).thenReturn(null);
             when(transfer.getSourceLocationId()).thenReturn(100L);
             when(transfer.getTargetLocationId()).thenReturn(200L);
             when(transfer.getMovementDate()).thenReturn(DATE);
@@ -111,12 +115,29 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
             when(layer.getCompanyId()).thenReturn(1L);
             when(layer.getWarehouseId()).thenReturn(5L);
             when(layer.getItemId()).thenReturn(10L);
+            when(layer.getLotId()).thenReturn(null);
             when(layer.getLocationId()).thenReturn(200L);
             when(layer.getSourceMovementId()).thenReturn(702L);
             when(layer.getLayerDate()).thenReturn(DATE.minusDays(20));
             when(layer.getOriginalQty()).thenReturn(bd("7.000"));
             when(layer.getRemainingQty()).thenReturn(bd("3.000"));
             when(layer.getUnitCost()).thenReturn(bd("2.5000"));
+
+            // Evidenza storica della sorgente completamente
+            // consumata dal trasferimento NONE.
+            when(source.getId()).thenReturn(800L);
+            when(source.getTenantId()).thenReturn(2L);
+            when(source.getCompanyId()).thenReturn(1L);
+            when(source.getWarehouseId()).thenReturn(5L);
+            when(source.getItemId()).thenReturn(10L);
+            when(source.getLotId()).thenReturn(null);
+            when(source.getLocationId()).thenReturn(100L);
+            when(source.getSourceMovementId()).thenReturn(600L);
+            when(source.getLayerDate()).thenReturn(DATE.minusDays(20));
+            when(source.getOriginalQty()).thenReturn(bd("7.000"));
+            when(source.getRemainingQty()).thenReturn(bd("0.000"));
+            when(source.getUnitCost()).thenReturn(bd("2.5000"));
+            when(source.isClosed()).thenReturn(true);
         }
 
         private void movement(
@@ -130,6 +151,7 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
             when(m.getCompanyId()).thenReturn(1L);
             when(m.getWarehouseId()).thenReturn(5L);
             when(m.getItemId()).thenReturn(10L);
+            when(m.getLotId()).thenReturn(null);
             when(m.getLocationId()).thenReturn(location);
             when(m.getMovementDate()).thenReturn(DATE);
             when(m.getMovementType()).thenReturn(type);
@@ -165,6 +187,10 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
             when(layers.findByTenantIdAndCompanyIdAndSourceMovementIdOrderByIdAsc(
                     2L, 1L, 702L
             )).thenReturn(List.of(layer));
+
+            when(layers.findByTenantIdAndCompanyIdAndId(
+                    2L, 1L, 800L
+            )).thenReturn(Optional.of(source));
         }
 
         void verifyAllQueries() {
@@ -188,6 +214,12 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
                     );
         }
 
+        void verifySourceQuery() {
+            verify(layers).findByTenantIdAndCompanyIdAndId(
+                    2L, 1L, 800L
+            );
+        }
+
         void verifyNothingWritten() {
             verifyNoMoreInteractions(
                     movements,
@@ -208,6 +240,7 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
         );
 
         f.verifyAllQueries();
+        f.verifySourceQuery();
         f.verifyNothingWritten();
     }
 
@@ -294,6 +327,9 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
         );
 
         f.verifyAllQueries();
+        verify(f.layers, never())
+                .findByTenantIdAndCompanyIdAndId(
+                        anyLong(), anyLong(), anyLong());
         f.verifyNothingWritten();
     }
 
@@ -310,6 +346,7 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
         );
 
         f.verifyAllQueries();
+        f.verifySourceQuery();
         f.verifyNothingWritten();
     }
 
@@ -326,6 +363,7 @@ class InventoryLocationTransferPostedEvidenceServiceTest {
         );
 
         f.verifyAllQueries();
+        f.verifySourceQuery();
         f.verifyNothingWritten();
     }
 }

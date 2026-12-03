@@ -41,6 +41,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
     private final InventoryValuationService valuationService;
     private final InventoryLocationTransferPostedEvidenceService postedEvidenceService;
     private final InventoryLocationTransferAtomicPostingWriter postingWriter;
+    private final InventoryLocationTransferTrackingValidator trackingValidator;
 
     /**
      * Compatibilità con i test esistenti.
@@ -101,7 +102,6 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
      * Costruttore Spring per l'integrazione interna.
      * Non abilita i servizi applicativi pubblici.
      */
-    @Autowired
     public InventoryLocationTransferAtomicPostingCoordinator(
             WarehouseRepository warehouseRepository,
             InventoryLocationTransferRepository transferRepository,
@@ -112,6 +112,33 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
             InventoryValuationService valuationService,
             InventoryLocationTransferPostedEvidenceService postedEvidenceService,
             InventoryLocationTransferAtomicPostingWriter postingWriter) {
+
+        this(
+                warehouseRepository,
+                transferRepository,
+                allocationRepository,
+                layerRepository,
+                consumptionRepository,
+                movementService,
+                valuationService,
+                postedEvidenceService,
+                postingWriter,
+                null
+        );
+    }
+
+    @Autowired
+    public InventoryLocationTransferAtomicPostingCoordinator(
+            WarehouseRepository warehouseRepository,
+            InventoryLocationTransferRepository transferRepository,
+            InventoryLocationTransferAllocationRepository allocationRepository,
+            InventoryLayerRepository layerRepository,
+            InventoryLayerConsumptionRepository consumptionRepository,
+            InventoryMovementService movementService,
+            InventoryValuationService valuationService,
+            InventoryLocationTransferPostedEvidenceService postedEvidenceService,
+            InventoryLocationTransferAtomicPostingWriter postingWriter,
+            InventoryLocationTransferTrackingValidator trackingValidator) {
 
         this.warehouseRepository = java.util.Objects.requireNonNull(
                 warehouseRepository, "warehouseRepository"
@@ -137,6 +164,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
 
         this.postedEvidenceService = postedEvidenceService;
         this.postingWriter = postingWriter;
+        this.trackingValidator = trackingValidator;
     }
 
     /**
@@ -163,6 +191,77 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
             LocalDate movementDate,
             String notes,
             String operationKey) {
+
+        return postInternal(
+                tenantId,
+                companyId,
+                warehouseId,
+                itemId,
+                null,
+                sourceLocationId,
+                targetLocationId,
+                quantity,
+                movementDate,
+                notes,
+                operationKey
+        );
+    }
+
+    /**
+     * Contratto LOT-aware.
+     * Il posting LOT resta fail-closed fino alla
+     * disponibilita del writer e delle evidenze V14.
+     */
+    @Transactional(
+            propagation = Propagation.REQUIRED,
+            rollbackFor = Exception.class
+    )
+    public Long post(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            Long targetLocationId,
+            BigDecimal quantity,
+            LocalDate movementDate,
+            String notes,
+            String operationKey) {
+
+        return postInternal(
+                tenantId,
+                companyId,
+                warehouseId,
+                itemId,
+                lotId,
+                sourceLocationId,
+                targetLocationId,
+                quantity,
+                movementDate,
+                notes,
+                operationKey
+        );
+    }
+
+    private Long postInternal(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            Long targetLocationId,
+            BigDecimal quantity,
+            LocalDate movementDate,
+            String notes,
+            String operationKey) {
+
+        if (lotId != null && lotId <= 0) {
+            throw new BusinessException(
+                    "Identificativo lotto non valido."
+            );
+        }
 
         // Validazione strutturale prima di qualsiasi lock,
         // accesso ai repository o operazione di persistenza.
@@ -210,6 +309,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                     companyId,
                     warehouseId,
                     itemId,
+                    lotId,
                     sourceLocationId,
                     targetLocationId,
                     quantity,
@@ -226,6 +326,13 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 throw new BusinessException(
                         "Riutilizzo del trasferimento POSTED "
                         + "non ancora abilitato."
+                );
+            }
+
+            // OBS-08: protezione temporanea fino al PASSO 11F.
+            if (lotId != null) {
+                throw new BusinessException(
+                        "Riutilizzo LOT temporaneamente non abilitato."
                 );
             }
 
@@ -260,6 +367,28 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
         if (postingWriter == null) {
             throw new BusinessException(
                     "Coordinatore atomico dei trasferimenti FIFO non ancora abilitato."
+            );
+        }
+
+        if (trackingValidator == null
+                || postedEvidenceService == null) {
+            throw new BusinessException(
+                    "Nuovo posting non abilitato: "
+                    + "dipendenze di validazione mancanti."
+            );
+        }
+
+        trackingValidator.validateNewPosting(
+                tenantId,
+                itemId,
+                lotId
+        );
+
+        // OBS-08: il writer precedente non accetta lotId.
+        // Non perdere il lotto delegando al contratto legacy.
+        if (lotId != null) {
+            throw new BusinessException(
+                    "Posting LOT temporaneamente non abilitato."
             );
         }
 

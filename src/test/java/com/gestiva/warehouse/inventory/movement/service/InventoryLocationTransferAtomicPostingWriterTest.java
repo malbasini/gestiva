@@ -57,6 +57,9 @@ class InventoryLocationTransferAtomicPostingWriterTest {
         final InventoryMovementService movementService =
                 mock(InventoryMovementService.class);
 
+        final InventoryLocationTransferTrackingValidator validator =
+                mock(InventoryLocationTransferTrackingValidator.class);
+
         final InventoryLocationTransferAtomicPostingWriter writer =
                 new InventoryLocationTransferAtomicPostingWriter(
                         warehouses,
@@ -65,7 +68,8 @@ class InventoryLocationTransferAtomicPostingWriterTest {
                         layers,
                         consumptions,
                         movements,
-                        movementService
+                        movementService,
+                        validator
                 );
 
         final InventoryLayer source = spy(new InventoryLayer());
@@ -107,8 +111,8 @@ class InventoryLocationTransferAtomicPostingWriterTest {
             source.setUnitCost(bd("2.5000"));
             source.setClosed(false);
 
-            when(layers.findTransferSourceLayersForUpdate(
-                    2L, 1L, 5L, 10L, 100L
+            when(layers.findOpenLayersByExactLotContextForUpdate(
+                    2L, 1L, 5L, 100L, 10L, null
             )).thenReturn(List.of(source));
         }
 
@@ -138,11 +142,11 @@ class InventoryLocationTransferAtomicPostingWriterTest {
                 return saved;
             });
 
-            when(movementService.registerMovement(
+            when(movementService.registerLocationTransferMovement(
                     any(), any(), any(), any(), any(),
-                    any(), any(), any(), any(),
+                    isNull(), any(), any(), any(),
                     nullable(BigDecimal.class),
-                    any(), any(), nullable(String.class)
+                    any(), nullable(String.class)
             )).thenReturn(701L, 702L);
 
             movement(out, 701L, 100L, "OUT");
@@ -323,12 +327,12 @@ class InventoryLocationTransferAtomicPostingWriterTest {
         var f = new Fixture();
         f.completePosting();
 
-        when(f.movementService.registerMovement(
-                any(), any(), any(), any(), any(),
-                any(), any(), any(), any(),
-                nullable(BigDecimal.class),
-                any(), any(), nullable(String.class)
-        )).thenReturn(701L, 701L);
+        when(f.movementService.registerLocationTransferMovement(
+                    any(), any(), any(), any(), any(),
+                    isNull(), any(), any(), any(),
+                    nullable(BigDecimal.class),
+                    any(), nullable(String.class)
+            )).thenReturn(701L, 701L);
 
         assertThrows(BusinessException.class, f::write);
 
@@ -434,9 +438,9 @@ class InventoryLocationTransferAtomicPostingWriterTest {
         f.source.setLocationId(null);
         f.out.setLocationId(null);
 
-        when(f.layers.findTransferSourceLayersForUpdate(
-                2L, 1L, 5L, 10L, null
-        )).thenReturn(List.of(f.source));
+        when(f.layers.findOpenLayersByExactLotContextForUpdate(
+                    2L, 1L, 5L, null, 10L, null
+            )).thenReturn(List.of(f.source));
     }
 
     private static Long writeUnlocated(Fixture f) {
@@ -459,14 +463,14 @@ class InventoryLocationTransferAtomicPostingWriterTest {
 
         assertEquals(700L, writeUnlocated(f));
 
-        verify(f.layers).findTransferSourceLayersForUpdate(
-                2L, 1L, 5L, 10L, null
-        );
+        verify(f.layers).findOpenLayersByExactLotContextForUpdate(
+                    2L, 1L, 5L, null, 10L, null
+            );
 
         verify(f.layers, never())
-                .findTransferSourceLayersForUpdate(
-                        2L, 1L, 5L, 10L, 100L
-                );
+                .findOpenLayersByExactLotContextForUpdate(
+                    2L, 1L, 5L, 100L, 10L, null
+            );
 
         assertNull(f.source.getLocationId());
         assertNull(f.out.getLocationId());
@@ -489,22 +493,20 @@ class InventoryLocationTransferAtomicPostingWriterTest {
                 f.in.getTotalCost()
         );
 
-        verify(f.movementService).registerMovement(
+        verify(f.movementService).registerLocationTransferMovement(
                 eq(2L), eq(1L), eq(5L),
-                isNull(), eq(10L), eq(DATE),
-                eq("OUT"), eq("LOCATION_TRANSFER_OUT"),
+                isNull(), eq(10L), isNull(), eq(DATE),
+                eq("OUT"),
                 eq(bd("7.000")), isNull(),
-                eq("LOCATION_TRANSFER"), eq(700L),
-                eq("Collaudo V13")
+                eq(700L), eq("Collaudo V13")
         );
 
-        verify(f.movementService).registerMovement(
+        verify(f.movementService).registerLocationTransferMovement(
                 eq(2L), eq(1L), eq(5L),
-                eq(200L), eq(10L), eq(DATE),
-                eq("IN"), eq("LOCATION_TRANSFER_IN"),
+                eq(200L), eq(10L), isNull(), eq(DATE),
+                eq("IN"),
                 eq(bd("7.000")), eq(bd("2.5000")),
-                eq("LOCATION_TRANSFER"), eq(700L),
-                eq("Collaudo V13")
+                eq(700L), eq("Collaudo V13")
         );
 
         var layerCaptor =

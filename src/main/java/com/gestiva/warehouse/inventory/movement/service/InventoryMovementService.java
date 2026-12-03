@@ -9,6 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Objects;
+import java.util.Locale;
+import com.gestiva.warehouse.inventory.movement.repository.InventoryLocationTransferRepository;
 import com.gestiva.warehouse.inventory.valuation.service.InventoryValuationService;
 import com.gestiva.warehouse.location.repository.WarehouseRepository;
 
@@ -21,6 +24,8 @@ public class InventoryMovementService {
     private final InventoryLocationValidationService inventoryLocationValidationService;
     private final InventoryValuationService inventoryValuationService;
     private final WarehouseRepository warehouseRepository;
+    private final InventoryLocationTransferRepository transferRepository;
+    private final InventoryLocationTransferTrackingValidator trackingValidator;
 
     public InventoryMovementService(
             InventoryMovementRepository inventoryMovementRepository,
@@ -29,11 +34,29 @@ public class InventoryMovementService {
             InventoryValuationService inventoryValuationService,
             WarehouseRepository warehouseRepository) {
 
+        this(inventoryMovementRepository, itemRepository,
+                inventoryLocationValidationService,
+                inventoryValuationService, warehouseRepository,
+                null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public InventoryMovementService(
+            InventoryMovementRepository inventoryMovementRepository,
+            ItemRepository itemRepository,
+            InventoryLocationValidationService inventoryLocationValidationService,
+            InventoryValuationService inventoryValuationService,
+            WarehouseRepository warehouseRepository,
+            InventoryLocationTransferRepository transferRepository,
+            InventoryLocationTransferTrackingValidator trackingValidator) {
+
         this.inventoryMovementRepository = inventoryMovementRepository;
         this.itemRepository = itemRepository;
         this.inventoryLocationValidationService = inventoryLocationValidationService;
         this.inventoryValuationService = inventoryValuationService;
         this.warehouseRepository = warehouseRepository;
+        this.transferRepository = transferRepository;
+        this.trackingValidator = trackingValidator;
     }
 
     // Gestiva V2 - Registrazione movimento per società e magazzino
@@ -51,6 +74,137 @@ public class InventoryMovementService {
             String referenceType,
             Long referenceId,
             String notes) {
+
+        rejectTransferEntrypoint(referenceType, causalCode);
+
+        return registerMovementInternal(
+                tenantId,
+                companyId,
+                warehouseId,
+                locationId,
+                itemId,
+                null,
+                movementDate,
+                movementType,
+                causalCode,
+                quantity,
+                unitCost,
+                referenceType,
+                referenceId,
+                notes,
+                false
+        );
+    }
+
+    /**
+     * Contratto interno dedicato al Writer dei trasferimenti.
+     *
+     * Verifica autonomamente il contesto PENDING e
+     * il tracking dopo il lock del magazzino.
+     * Non si affida alla sola validazione del chiamante.
+     *
+     * Non applica una valorizzazione FIFO autonoma.
+     * Non completa la registrazione del trasferimento.
+     */
+    @Transactional(
+            propagation =
+                    org.springframework.transaction.annotation.Propagation.MANDATORY,
+            rollbackFor = Exception.class
+    )
+    public Long registerLocationTransferMovement(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long locationId,
+            Long itemId,
+            Long lotId,
+            LocalDate movementDate,
+            String movementType,
+            BigDecimal quantity,
+            BigDecimal unitCost,
+            Long transferId,
+            String notes) {
+
+        if (tenantId == null || tenantId <= 0
+                || companyId == null || companyId <= 0
+                || warehouseId == null || warehouseId <= 0
+                || itemId == null || itemId <= 0
+                || transferId == null || transferId <= 0
+                || (lotId != null && lotId <= 0)
+                || (locationId != null && locationId <= 0)) {
+
+            throw new BusinessException(
+                    "Contesto movimento di trasferimento non valido."
+            );
+        }
+
+        if (!"OUT".equals(movementType)
+                && !"IN".equals(movementType)) {
+
+            throw new BusinessException(
+                    "Il trasferimento ammette soltanto OUT e IN."
+            );
+        }
+
+        if ("IN".equals(movementType)
+                && locationId == null) {
+
+            throw new BusinessException(
+                    "Ubicazione destinazione obbligatoria."
+            );
+        }
+
+        if (movementDate == null
+                || quantity == null
+                || quantity.signum() <= 0) {
+
+            throw new BusinessException(
+                    "Data o quantita del movimento non valida."
+            );
+        }
+
+        if (transferRepository == null
+                || trackingValidator == null) {
+            throw new BusinessException(
+                    "Dipendenze di sicurezza trasferimento mancanti."
+            );
+        }
+
+        return registerMovementInternal(
+                tenantId,
+                companyId,
+                warehouseId,
+                locationId,
+                itemId,
+                lotId,
+                movementDate,
+                movementType,
+                "LOCATION_TRANSFER_" + movementType,
+                quantity,
+                unitCost,
+                "LOCATION_TRANSFER",
+                transferId,
+                notes,
+                true
+        );
+    }
+
+    private Long registerMovementInternal(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long locationId,
+            Long itemId,
+            Long lotId,
+            LocalDate movementDate,
+            String movementType,
+            String causalCode,
+            BigDecimal quantity,
+            BigDecimal unitCost,
+            String referenceType,
+            Long referenceId,
+            String notes,
+            boolean locationTransfer) {
 
         if (tenantId == null || companyId == null) {
             throw new BusinessException(
@@ -89,6 +243,56 @@ public class InventoryMovementService {
             );
         }
 
+        if (locationTransfer) {
+
+            validateTransferContext(
+                    tenantId, companyId, warehouseId,
+                    locationId, itemId, lotId,
+                    movementDate, movementType,
+                    quantity, referenceId
+            );
+
+            if (!java.util.Objects.equals(
+                        itemId, item.getId()
+                    )
+                    || !java.util.Objects.equals(
+                        tenantId, item.getTenantId()
+                    )
+                    || !item.isActive()) {
+
+                throw new BusinessException(
+                        "Articolo non valido per il trasferimento."
+                );
+            }
+
+            var tracking = item.getTrackingType();
+
+            if (tracking ==
+                    com.gestiva.warehouse.item.entity.InventoryTrackingType.NONE) {
+
+                if (lotId != null) {
+                    throw new BusinessException(
+                            "Lotto non consentito per articolo NONE."
+                    );
+                }
+
+            } else if (tracking ==
+                    com.gestiva.warehouse.item.entity.InventoryTrackingType.LOT) {
+
+                if (lotId == null) {
+                    throw new BusinessException(
+                            "Lotto obbligatorio per articolo LOT."
+                    );
+                }
+
+            } else {
+
+                throw new BusinessException(
+                        "Tracking non supportato per il trasferimento."
+                );
+            }
+        }
+
         BigDecimal qty = scaleQty(quantity);
 
         if (qty.compareTo(BigDecimal.ZERO) <= 0) {
@@ -107,6 +311,18 @@ public class InventoryMovementService {
                 ? scaleCost(cost.multiply(qty))
                 : null;
 
+        if (locationTransfer
+                && inventoryMovementRepository
+                .existsByTenantIdAndCompanyIdAndReferenceTypeAndReferenceIdAndCausalCode(
+                        tenantId, companyId,
+                        "LOCATION_TRANSFER", referenceId,
+                        causalCode)) {
+
+            throw new BusinessException(
+                    "Movimento di trasferimento gia registrato."
+            );
+        }
+
         InventoryMovement movement = new InventoryMovement();
 
         movement.setTenantId(tenantId);
@@ -114,6 +330,7 @@ public class InventoryMovementService {
         movement.setWarehouseId(warehouseId);
         movement.setLocationId(locationId);
         movement.setItemId(itemId);
+        movement.setLotId(lotId);
         movement.setMovementDate(movementDate);
         movement.setMovementType(movementType);
         movement.setCausalCode(causalCode);
@@ -140,6 +357,8 @@ public class InventoryMovementService {
                                  String referenceType,
                                  Long referenceId,
                                  String notes) {
+
+        rejectTransferEntrypoint(referenceType, causalCode);
 
         if (tenantId == null) {
             throw new BusinessException("Tenant non valido.");
@@ -203,6 +422,8 @@ public class InventoryMovementService {
                                  Long referenceId,
                                  String notes) {
 
+        rejectTransferEntrypoint(referenceType, causalCode);
+
         var item = itemRepository.findByTenantIdAndId(tenantId, itemId)
                 .orElseThrow(() -> new BusinessException("Articolo non trovato"));
 
@@ -241,6 +462,106 @@ public class InventoryMovementService {
         movement.setReversalOfMovementId(null);
 
         return inventoryMovementRepository.save(movement).getId();
+    }
+
+    private static void rejectTransferEntrypoint(
+            String referenceType, String causalCode) {
+
+        String reference = referenceType == null
+                ? ""
+                : referenceType.strip().toUpperCase(Locale.ROOT);
+
+        String causal = causalCode == null
+                ? ""
+                : causalCode.strip().toUpperCase(Locale.ROOT);
+
+        if ("LOCATION_TRANSFER".equals(reference)
+                || "LOCATION_TRANSFER".equals(causal)
+                || causal.startsWith("LOCATION_TRANSFER_")) {
+
+            throw new BusinessException(
+                    "Utilizzare il contratto dedicato ai trasferimenti."
+            );
+        }
+    }
+
+    private void validateTransferContext(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long locationId,
+            Long itemId,
+            Long lotId,
+            LocalDate movementDate,
+            String movementType,
+            BigDecimal quantity,
+            Long transferId) {
+
+        var transfer = transferRepository
+                .findByTenantIdAndCompanyIdAndId(
+                        tenantId, companyId, transferId
+                ).orElseThrow(() -> new BusinessException(
+                        "Testata trasferimento non trovata."
+                ));
+
+        if (!"PENDING".equals(transfer.getStatus())
+                || transfer.getOutMovementId() != null
+                || transfer.getInMovementId() != null) {
+
+            throw new BusinessException(
+                    "Testata trasferimento non disponibile per il posting."
+            );
+        }
+
+        if (!Objects.equals(transferId, transfer.getId())
+                || !Objects.equals(tenantId, transfer.getTenantId())
+                || !Objects.equals(companyId, transfer.getCompanyId())
+                || !Objects.equals(warehouseId, transfer.getWarehouseId())
+                || !Objects.equals(itemId, transfer.getItemId())
+                || !Objects.equals(lotId, transfer.getLotId())) {
+
+            throw new BusinessException(
+                    "Contesto testata trasferimento incoerente."
+            );
+        }
+
+        Long source = transfer.getSourceLocationId();
+        Long target = transfer.getTargetLocationId();
+
+        if (target == null || target <= 0
+                || (source != null && source <= 0)
+                || Objects.equals(source, target)) {
+
+            throw new BusinessException(
+                    "Ubicazioni testata trasferimento non valide."
+            );
+        }
+
+        Long expectedLocation = "OUT".equals(movementType)
+                ? source : target;
+
+        if (!Objects.equals(expectedLocation, locationId)
+                || !Objects.equals(
+                        movementDate, transfer.getMovementDate())
+                || transfer.getQuantity() == null
+                || quantity.compareTo(transfer.getQuantity()) != 0) {
+
+            throw new BusinessException(
+                    "Parametri movimento e testata incoerenti."
+            );
+        }
+
+        try {
+            quantity.setScale(3, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException exception) {
+            throw new BusinessException(
+                    "Precisione quantita trasferimento non valida."
+            );
+        }
+
+        trackingValidator.validateNewPosting(
+                tenantId, itemId, lotId
+        );
     }
 
     private boolean isOutbound(String movementType) {

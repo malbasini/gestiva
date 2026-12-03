@@ -77,6 +77,10 @@ class InventoryLocationTransferAtomicPostingPostedIdReuseTest {
         when(transfer.getCompanyId()).thenReturn(1L);
         when(transfer.getWarehouseId()).thenReturn(5L);
         when(transfer.getItemId()).thenReturn(10L);
+
+        // V14: il trasferimento legacy e' esplicitamente NONE.
+        // Mockito puo restituire 0L per un Long non configurato.
+        when(transfer.getLotId()).thenReturn(null);
         when(transfer.getSourceLocationId()).thenReturn(100L);
         when(transfer.getTargetLocationId()).thenReturn(200L);
         when(transfer.getQuantity()).thenReturn(quantity);

@@ -42,11 +42,60 @@ public final class InventoryLocationTransferPostedCompletenessVerifier {
         InventoryLocationTransferPostingStateVerifier
                 .verifyPostedState(transfer);
 
+        if (transfer.getLotId() != null) {
+            fail("Evidenze LOT richiedono i layer sorgente.");
+        }
+
+        verifyInternal(
+                transfer, out, in,
+                allocations, consumptions, targetLayers
+        );
+    }
+
+    /**
+     * Riconciliazione integrale V14.
+     * I layer sorgente sono evidenze storiche,
+     * non una nuova verifica di disponibilita.
+     */
+    public static void verify(
+            InventoryLocationTransfer transfer,
+            InventoryMovement out,
+            InventoryMovement in,
+            List<InventoryLocationTransferAllocation> allocations,
+            List<InventoryLayerConsumption> consumptions,
+            List<InventoryLayer> targetLayers,
+            List<InventoryLayer> sourceLayers) {
+
+        verifyInternal(
+                transfer, out, in,
+                allocations, consumptions, targetLayers
+        );
+
+        verifySourceLayers(
+                transfer, allocations, sourceLayers
+        );
+    }
+
+    private static void verifyInternal(
+            InventoryLocationTransfer transfer,
+            InventoryMovement out,
+            InventoryMovement in,
+            List<InventoryLocationTransferAllocation> allocations,
+            List<InventoryLayerConsumption> consumptions,
+            List<InventoryLayer> targetLayers) {
+
+        InventoryLocationTransferPostingStateVerifier
+                .verifyPostedState(transfer);
+
         positive(transfer.getId(), "ID trasferimento");
         positive(transfer.getTenantId(), "Tenant");
         positive(transfer.getCompanyId(), "Società");
         positive(transfer.getWarehouseId(), "Magazzino");
         positive(transfer.getItemId(), "Articolo");
+
+        if (transfer.getLotId() != null) {
+            positive(transfer.getLotId(), "Lotto");
+        }
         if (transfer.getSourceLocationId() != null) {
             positive(transfer.getSourceLocationId(), "Ubicazione sorgente");
         }
@@ -129,6 +178,11 @@ public final class InventoryLocationTransferPostedCompletenessVerifier {
             );
 
             positive(layer.getId(), "ID layer destinazione");
+
+            if (!Objects.equals(
+                    transfer.getLotId(), layer.getLotId())) {
+                fail("Lotto layer destinazione incoerente.");
+            }
 
             if (!Objects.equals(
                     transfer.getItemId(), layer.getItemId())
@@ -250,6 +304,117 @@ public final class InventoryLocationTransferPostedCompletenessVerifier {
                 "Valore movimento IN");
     }
 
+    private static void verifySourceLayers(
+            InventoryLocationTransfer transfer,
+            List<InventoryLocationTransferAllocation> allocations,
+            List<InventoryLayer> sourceLayers) {
+
+        if (sourceLayers == null
+                || sourceLayers.size() != allocations.size()) {
+            fail("Evidenze layer sorgente mancanti o incomplete.");
+        }
+
+        Map<Long, InventoryLayer> sourceById = new HashMap<>();
+
+        for (InventoryLayer source : sourceLayers) {
+
+            if (source == null) {
+                fail("Layer sorgente nullo.");
+            }
+
+            positive(source.getId(), "ID layer sorgente");
+
+            context(
+                    transfer,
+                    source.getTenantId(),
+                    source.getCompanyId(),
+                    source.getWarehouseId(),
+                    "Layer sorgente"
+            );
+
+            if (!Objects.equals(
+                        transfer.getItemId(), source.getItemId())
+                    || !Objects.equals(
+                        transfer.getSourceLocationId(),
+                        source.getLocationId())
+                    || !Objects.equals(
+                        transfer.getLotId(), source.getLotId())) {
+
+                fail("Contesto o lotto layer sorgente incoerente.");
+            }
+
+            if (sourceById.putIfAbsent(
+                    source.getId(), source) != null) {
+                fail("Layer sorgente duplicato.");
+            }
+        }
+
+        for (InventoryLocationTransferAllocation allocation
+                : allocations) {
+
+            InventoryLayer source =
+                    sourceById.remove(allocation.getSourceLayerId());
+
+            if (source == null) {
+                fail("Layer sorgente allocato non trovato.");
+            }
+
+            if (Objects.equals(
+                    allocation.getSourceLayerId(),
+                    allocation.getTargetLayerId())) {
+                fail("Layer sorgente e destinazione coincidenti.");
+            }
+
+            if (!Objects.equals(
+                    allocation.getLayerDate(),
+                    source.getLayerDate())) {
+                fail("Data FIFO layer sorgente incoerente.");
+            }
+
+            BigDecimal sourceCost = decimal(
+                    source.getUnitCost(), 4,
+                    "Costo storico layer sorgente"
+            );
+
+            sameDecimal(
+                    sourceCost,
+                    allocation.getUnitCost(),
+                    "Costo storico allocato"
+            );
+
+            BigDecimal original = decimal(
+                    source.getOriginalQty(), 3,
+                    "Quantita originale layer sorgente"
+            );
+
+            BigDecimal allocated = decimal(
+                    allocation.getAllocatedQty(), 3,
+                    "Quantita allocata layer sorgente"
+            );
+
+            if (original.compareTo(allocated) < 0) {
+                fail("Quantita allocata superiore al layer originario.");
+            }
+
+            BigDecimal remaining = source.getRemainingQty();
+
+            if (remaining == null
+                    || remaining.signum() < 0
+                    || remaining.compareTo(original) > 0) {
+                fail("Quantita residua layer sorgente non valida.");
+            }
+
+            // Non richiedere remaining >= allocated:
+            // il trasferimento e' gia avvenuto.
+            // Anche un layer esaurito resta una
+            // evidenza storica valida.
+        }
+
+        if (!sourceById.isEmpty()) {
+            fail("Layer sorgente non riconciliati.");
+        }
+    }
+
     private static void validateMovement(
             InventoryLocationTransfer transfer,
             InventoryMovement movement,
@@ -286,6 +451,11 @@ public final class InventoryLocationTransferPostedCompletenessVerifier {
                 transfer.getMovementDate(),
                 movement.getMovementDate())) {
             fail("Identità movimento " + label + " incoerente.");
+        }
+
+        if (!Objects.equals(
+                transfer.getLotId(), movement.getLotId())) {
+            fail("Lotto movimento " + label + " incoerente.");
         }
 
         if (!label.equals(movement.getMovementType())

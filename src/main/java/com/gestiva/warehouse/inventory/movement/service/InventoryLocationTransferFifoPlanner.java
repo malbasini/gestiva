@@ -56,6 +56,40 @@ public final class InventoryLocationTransferFifoPlanner {
             Long sourceLocationId,
             BigDecimal requestedQuantity
     ) {
+        // Contratto legacy: soltanto layer senza lotto.
+        return plan(
+                candidates,
+                tenantId,
+                companyId,
+                warehouseId,
+                itemId,
+                null,
+                sourceLocationId,
+                requestedQuantity
+        );
+    }
+
+    /**
+     * Piano FIFO nel contesto esatto tenant/company/warehouse/item/lot.
+     * Un lotId nullo identifica esclusivamente layer senza lotto.
+     * Tutti i candidati sono validati prima delle allocazioni.
+     */
+    public List<Allocation> plan(
+            List<InventoryLayer> candidates,
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            BigDecimal requestedQuantity
+    ) {
+        if (lotId != null && lotId <= 0) {
+            throw new BusinessException(
+                    "Identificativo lotto non valido."
+            );
+        }
+
         if (tenantId == null
                 || companyId == null
                 || warehouseId == null
@@ -83,14 +117,15 @@ public final class InventoryLocationTransferFifoPlanner {
             if (!Objects.equals(tenantId, candidate.getTenantId())
                     || !Objects.equals(companyId, candidate.getCompanyId())
                     || !Objects.equals(warehouseId, candidate.getWarehouseId())
-                    || !Objects.equals(itemId, candidate.getItemId())) {
+                    || !Objects.equals(itemId, candidate.getItemId())
+                    || !Objects.equals(lotId, candidate.getLotId())) {
                 throw new BusinessException(
                         "Il layer FIFO non appartiene al contesto del trasferimento."
                 );
             }
         }
 
-        return plan(
+        return planInternal(
                 candidates,
                 sourceLocationId,
                 requestedQuantity
@@ -98,6 +133,46 @@ public final class InventoryLocationTransferFifoPlanner {
     }
 
     public List<Allocation> plan(
+            List<InventoryLayer> candidates,
+            Long sourceLocationId,
+            BigDecimal requestedQuantity
+    ) {
+
+        // Anche il contratto semplificato legacy non puo
+        // consumare layer associati a un lotto.
+        if (candidates == null) {
+            throw new BusinessException(
+                    "I layer FIFO sono obbligatori."
+            );
+        }
+
+        for (InventoryLayer candidate : candidates) {
+
+            if (candidate == null) {
+                throw new BusinessException(
+                        "Il piano FIFO contiene un layer nullo."
+                );
+            }
+
+            if (candidate.getLotId() != null) {
+                throw new BusinessException(
+                        "Il contratto FIFO legacy non consente layer con lotto."
+                );
+            }
+        }
+
+        return planInternal(
+                candidates,
+                sourceLocationId,
+                requestedQuantity
+        );
+    }
+
+    /**
+     * Algoritmo FIFO originale condiviso dai contratti pubblici.
+     * Nessun accesso al database e nessuna mutazione dei layer.
+     */
+    private List<Allocation> planInternal(
             List<InventoryLayer> candidates,
             Long sourceLocationId,
             BigDecimal requestedQuantity

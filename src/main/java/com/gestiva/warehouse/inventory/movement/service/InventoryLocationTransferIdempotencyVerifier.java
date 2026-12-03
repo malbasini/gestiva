@@ -36,6 +36,37 @@ public final class InventoryLocationTransferIdempotencyVerifier {
             BigDecimal quantity,
             LocalDate movementDate) {
 
+        // Contratto legacy: richiesta senza lotto.
+        verifySameRequest(
+                existing,
+                tenantId,
+                companyId,
+                warehouseId,
+                itemId,
+                null,
+                sourceLocationId,
+                targetLocationId,
+                quantity,
+                movementDate
+        );
+    }
+
+    /**
+     * Verifica idempotente comprensiva del lotto.
+     * NULL e' un valore esatto, non un wildcard.
+     */
+    public static void verifySameRequest(
+            InventoryLocationTransfer existing,
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            Long targetLocationId,
+            BigDecimal quantity,
+            LocalDate movementDate) {
+
         if (existing == null) {
             throw new BusinessException(
                     "Il trasferimento da verificare è obbligatorio."
@@ -46,6 +77,11 @@ public final class InventoryLocationTransferIdempotencyVerifier {
         requirePositiveId(companyId);
         requirePositiveId(warehouseId);
         requirePositiveId(itemId);
+
+        if (lotId != null) {
+            requirePositiveId(lotId);
+        }
+
         if (sourceLocationId != null) {
             requirePositiveId(sourceLocationId);
         }
@@ -94,6 +130,7 @@ public final class InventoryLocationTransferIdempotencyVerifier {
                 || !Objects.equals(existing.getCompanyId(), companyId)
                 || !Objects.equals(existing.getWarehouseId(), warehouseId)
                 || !Objects.equals(existing.getItemId(), itemId)
+                || !Objects.equals(existing.getLotId(), lotId)
                 || !Objects.equals(existing.getSourceLocationId(), sourceLocationId)
                 || !Objects.equals(existing.getTargetLocationId(), targetLocationId)
                 || !Objects.equals(existing.getMovementDate(), movementDate)

@@ -147,9 +147,26 @@ class InventoryLocationTransferAtomicPostingSafetyTest {
                         .getDeclaredFields();
 
         assertEquals(
-                9,
+                10,
                 fields.length,
                 "STOP-AOU-NUMERO-DIPENDENZE-NON-CONFORME"
+        );
+
+        // V14: verificare esplicitamente la nuova
+        // dipendenza di validazione tracking.
+        long trackingDependencies = Arrays.stream(fields)
+                .filter(field ->
+                        field.getName().equals("trackingValidator")
+                        && field.getType().equals(
+                                InventoryLocationTransferTrackingValidator.class
+                        )
+                )
+                .count();
+
+        assertEquals(
+                1L,
+                trackingDependencies,
+                "STOP-V14-TRACKING-VALIDATOR-NON-CONFORME"
         );
 
         for (var field : fields) {

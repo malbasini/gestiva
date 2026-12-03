@@ -48,6 +48,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
     private final InventoryLayerConsumptionRepository consumptionRepository;
     private final InventoryMovementRepository movementRepository;
     private final InventoryMovementService movementService;
+    private final InventoryLocationTransferTrackingValidator trackingValidator;
 
     public InventoryLocationTransferAtomicPostingWriter(
             WarehouseRepository warehouseRepository,
@@ -57,6 +58,22 @@ public class InventoryLocationTransferAtomicPostingWriter {
             InventoryLayerConsumptionRepository consumptionRepository,
             InventoryMovementRepository movementRepository,
             InventoryMovementService movementService) {
+        this(warehouseRepository, transferRepository,
+                allocationRepository, layerRepository,
+                consumptionRepository, movementRepository,
+                movementService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public InventoryLocationTransferAtomicPostingWriter(
+            WarehouseRepository warehouseRepository,
+            InventoryLocationTransferRepository transferRepository,
+            InventoryLocationTransferAllocationRepository allocationRepository,
+            InventoryLayerRepository layerRepository,
+            InventoryLayerConsumptionRepository consumptionRepository,
+            InventoryMovementRepository movementRepository,
+            InventoryMovementService movementService,
+            InventoryLocationTransferTrackingValidator trackingValidator) {
 
         this.warehouseRepository =
                 Objects.requireNonNull(warehouseRepository);
@@ -72,6 +89,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
                 Objects.requireNonNull(movementRepository);
         this.movementService =
                 Objects.requireNonNull(movementService);
+        this.trackingValidator = trackingValidator;
     }
 
     @Transactional(
@@ -89,6 +107,69 @@ public class InventoryLocationTransferAtomicPostingWriter {
             LocalDate movementDate,
             String notes,
             String operationKey) {
+
+        return writeInternal(
+                tenantId, companyId, warehouseId, itemId,
+                null, sourceLocationId, targetLocationId,
+                quantity, movementDate, notes, operationKey
+        );
+    }
+
+    @Transactional(
+            propagation = Propagation.MANDATORY,
+            rollbackFor = Exception.class
+    )
+    public Long write(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            Long targetLocationId,
+            BigDecimal quantity,
+            LocalDate movementDate,
+            String notes,
+            String operationKey) {
+
+        if (trackingValidator == null) {
+            throw new BusinessException(
+                    "Writer LOT non abilitato senza validatore."
+            );
+        }
+
+        return writeInternal(
+                tenantId, companyId, warehouseId, itemId,
+                lotId, sourceLocationId, targetLocationId,
+                quantity, movementDate, notes, operationKey
+        );
+    }
+
+    private Long writeInternal(
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            Long targetLocationId,
+            BigDecimal quantity,
+            LocalDate movementDate,
+            String notes,
+            String operationKey) {
+
+        if (trackingValidator == null) {
+            throw new BusinessException(
+                    "Writer non disponibile senza TrackingValidator."
+            );
+        }
+
+        if (lotId != null && lotId <= 0) {
+            throw new BusinessException(
+                    "Identificativo lotto non valido."
+            );
+        }
+
 
         InventoryLocationTransferPostingRequestValidator.validate(
                 tenantId,
@@ -122,14 +203,32 @@ public class InventoryLocationTransferAtomicPostingWriter {
             );
         }
 
+        trackingValidator.validateNewPosting(
+                tenantId, itemId, lotId
+        );
+
         List<InventoryLayer> sourceLayers =
-                layerRepository.findTransferSourceLayersForUpdate(
-                        tenantId,
-                        companyId,
-                        warehouseId,
-                        itemId,
-                        sourceLocationId
+                layerRepository.findOpenLayersByExactLotContextForUpdate(
+                        tenantId, companyId, warehouseId,
+                        sourceLocationId, itemId, lotId
                 );
+
+        if (sourceLayers == null) {
+            throw new BusinessException(
+                    "Layer FIFO sorgente mancanti."
+            );
+        }
+
+        for (InventoryLayer candidate : sourceLayers) {
+            if (candidate == null
+                    || !Objects.equals(
+                            sourceLocationId, candidate.getLocationId())) {
+
+                throw new BusinessException(
+                        "Layer FIFO fuori ubicazione sorgente."
+                );
+            }
+        }
 
         var fifoAllocations =
                 new InventoryLocationTransferFifoPlanner().plan(
@@ -138,6 +237,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
                         companyId,
                         warehouseId,
                         itemId,
+                        lotId,
                         sourceLocationId,
                         quantity
                 );
@@ -166,6 +266,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
         transfer.setCompanyId(companyId);
         transfer.setWarehouseId(warehouseId);
         transfer.setItemId(itemId);
+        transfer.setLotId(lotId);
         transfer.setSourceLocationId(sourceLocationId);
         transfer.setTargetLocationId(targetLocationId);
         transfer.setQuantity(plan.quantity());
@@ -178,36 +279,18 @@ public class InventoryLocationTransferAtomicPostingWriter {
 
         requireId(transfer.getId(), "ID trasferimento");
 
-        Long outId = movementService.registerMovement(
-                tenantId,
-                companyId,
-                warehouseId,
-                sourceLocationId,
-                itemId,
-                movementDate,
-                "OUT",
-                "LOCATION_TRANSFER_OUT",
-                plan.quantity(),
-                null,
-                "LOCATION_TRANSFER",
-                transfer.getId(),
-                notes
+        Long outId = movementService.registerLocationTransferMovement(
+                tenantId, companyId, warehouseId,
+                sourceLocationId, itemId, lotId,
+                movementDate, "OUT", plan.quantity(),
+                null, transfer.getId(), notes
         );
 
-        Long inId = movementService.registerMovement(
-                tenantId,
-                companyId,
-                warehouseId,
-                targetLocationId,
-                itemId,
-                movementDate,
-                "IN",
-                "LOCATION_TRANSFER_IN",
-                plan.quantity(),
-                averageUnitCost,
-                "LOCATION_TRANSFER",
-                transfer.getId(),
-                notes
+        Long inId = movementService.registerLocationTransferMovement(
+                tenantId, companyId, warehouseId,
+                targetLocationId, itemId, lotId,
+                movementDate, "IN", plan.quantity(),
+                averageUnitCost, transfer.getId(), notes
         );
 
         requireId(outId, "Movimento OUT");
@@ -232,6 +315,13 @@ public class InventoryLocationTransferAtomicPostingWriter {
                 ).orElseThrow(() -> new BusinessException(
                         "Movimento IN non trovato dopo la registrazione."
                 ));
+
+        if (!Objects.equals(lotId, out.getLotId())
+                || !Objects.equals(lotId, in.getLotId())) {
+            throw new BusinessException(
+                    "Lotto dei movimenti incoerente."
+            );
+        }
 
         // Il costo complessivo è la somma dei costi
         // dei singoli layer, non qty * costo medio
@@ -302,6 +392,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
             target.setWarehouseId(warehouseId);
             target.setLocationId(targetLocationId);
             target.setItemId(itemId);
+            target.setLotId(lotId);
             target.setSourceMovementId(inId);
             target.setLayerDate(allocation.layerDate());
             target.setOriginalQty(allocation.quantity());
@@ -334,6 +425,14 @@ public class InventoryLocationTransferAtomicPostingWriter {
 
         transfer.setOutMovementId(outId);
         transfer.setInMovementId(inId);
+        // OBS-08: blocco temporaneo fino al PASSO 11F.
+        // Il proxy Spring deve causare il rollback integrale.
+        if (lotId != null) {
+            throw new BusinessException(
+                    "Completamento LOT temporaneamente non abilitato."
+            );
+        }
+
         transfer.setStatus("POSTED");
 
         // Verifica in memoria la riconciliazione prima
