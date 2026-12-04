@@ -466,21 +466,43 @@ class InventoryLocationTransferLotCoordinatorTest {
 
         f.newRequest();
 
-        BusinessException failure = assertThrows(
-                BusinessException.class,
-                () -> post(coordinator, LOT)
+        when(f.writer.write(
+                TENANT, COMPANY, WAREHOUSE,
+                ITEM, LOT, SOURCE, TARGET,
+                QUANTITY, DATE, NOTES, KEY
+        )).thenReturn(700L);
+
+        assertEquals(700L, post(coordinator, LOT));
+
+        var order = inOrder(
+                f.warehouses,
+                f.transfers,
+                f.validator,
+                f.writer
         );
 
-        assertTrue(
-                failure.getMessage().contains(
-                        "Posting LOT temporaneamente non abilitato"
-                )
-        );
+        order.verify(f.warehouses)
+                .findByTenantAndCompanyAndIdForUpdate(
+                        TENANT, COMPANY, WAREHOUSE
+                );
 
-        verify(f.validator)
+        order.verify(f.transfers)
+                .findByTenantIdAndCompanyIdAndOperationKey(
+                        TENANT, COMPANY, KEY
+                );
+
+        order.verify(f.validator)
                 .validateNewPosting(TENANT, ITEM, LOT);
 
-        verifyNoInteractions(f.writer, f.evidence);
+        order.verify(f.writer)
+                .write(
+                        TENANT, COMPANY, WAREHOUSE,
+                        ITEM, LOT, SOURCE, TARGET,
+                        QUANTITY, DATE, NOTES, KEY
+                );
+
+        verifyNoMoreInteractions(f.writer);
+        verifyNoInteractions(f.evidence);
 
         f.verifyNoDirectPersistence();
     }
@@ -540,24 +562,14 @@ class InventoryLocationTransferLotCoordinatorTest {
 
         var coordinator = f.coordinator();
 
-        f.existing(LOT, "POSTED");
+        var existing = f.existing(LOT, "POSTED");
 
-        BusinessException failure = assertThrows(
-                BusinessException.class,
-                () -> post(coordinator, LOT)
-        );
+        assertEquals(700L, post(coordinator, LOT));
 
-        assertTrue(
-                failure.getMessage().contains(
-                        "Riutilizzo LOT temporaneamente non abilitato"
-                )
-        );
+        verify(f.evidence)
+                .verifyPostedCompleteness(existing);
 
-        verifyNoInteractions(
-                f.validator,
-                f.evidence,
-                f.writer
-        );
+        verifyNoInteractions(f.validator, f.writer);
 
         f.verifyNoDirectPersistence();
     }

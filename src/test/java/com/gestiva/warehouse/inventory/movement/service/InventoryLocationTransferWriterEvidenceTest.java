@@ -343,13 +343,13 @@ class InventoryLocationTransferWriterEvidenceTest {
         f.prepare(S,List.of(a));
         f.persistence(S);
 
-        f.gate(f.reject(L,S));
+        f.posted(f.write(L,S));
 
         assertEquals(1,f.linked.size());
         assertEquals(1,f.consumed.size());
         assertEquals(1,f.targets.size());
 
-        verify(f.tr,times(1))
+        verify(f.tr,times(2))
                 .saveAndFlush(
                         any(InventoryLocationTransfer.class));
     }

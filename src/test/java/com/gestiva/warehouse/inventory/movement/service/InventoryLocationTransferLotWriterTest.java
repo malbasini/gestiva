@@ -227,11 +227,19 @@ class InventoryLocationTransferLotWriterTest {
             verifyNoInteractions(ar,cr,mr,ms);
         }
 
-        void gate(BusinessException e) {
-            assertTrue(e.getMessage().contains(
-                "Completamento LOT temporaneamente non abilitato"));
-            assertEquals(List.of("PENDING"),statuses);
-            assertEquals("PENDING",header.getStatus());
+        void posted(Long result) {
+            assertEquals(700L,result);
+            assertEquals(List.of("PENDING","POSTED"),statuses);
+            assertEquals("POSTED",header.getStatus());
+            assertEquals(L,header.getLotId());
+            assertEquals(701L,header.getOutMovementId());
+            assertEquals(702L,header.getInMovementId());
+
+            verify(tr,times(2)).saveAndFlush(any());
+
+            assertDoesNotThrow(
+                ()->InventoryLocationTransferAtomicPostingTestSupport
+                        .beforeCommit());
         }
     }
 
@@ -301,7 +309,7 @@ class InventoryLocationTransferLotWriterTest {
         var z=f.layer(802L,L,S,"8.000","5.8000",OLD.plusDays(1));
         f.prepare(S,List.of(a,z));
         f.persistence(S);
-        f.gate(f.reject(L,S));
+        f.posted(f.write(L,S));
         assertEquals(L,f.header.getLotId());
         assertEquals(b("0.000"),a.getRemainingQty());
         assertTrue(a.isClosed());
@@ -324,7 +332,7 @@ class InventoryLocationTransferLotWriterTest {
         assertEquals(b("38.2000"),f.in.getTotalCost());
         assertEquals(b("20.8000"),f.consumed.get(0).getTotalCost());
         assertEquals(b("17.4000"),f.consumed.get(1).getTotalCost());
-        verify(f.tr,times(1)).saveAndFlush(any());
+        verify(f.tr,times(2)).saveAndFlush(any());
     }
 
     @Test
@@ -333,7 +341,7 @@ class InventoryLocationTransferLotWriterTest {
         f.prepare(null,List.of(
             f.layer(801L,L,null,"10.000","5.2000",OLD)));
         f.persistence(null);
-        f.gate(f.reject(L,null));
+        f.posted(f.write(L,null));
         assertNull(f.header.getSourceLocationId());
         assertNull(f.out.getLocationId());
         assertEquals(D,f.targets.get(0).getLocationId());
@@ -362,8 +370,8 @@ class InventoryLocationTransferLotWriterTest {
         f.prepare(S,List.of(
             f.layer(801L,L,S,"10.000","5.2000",OLD)));
         f.persistence(S);
-        f.gate(f.reject(L,S));
-        verify(f.tr,times(1)).saveAndFlush(any());
+        f.posted(f.write(L,S));
+        verify(f.tr,times(2)).saveAndFlush(any());
         assertEquals(1,f.targets.size());
         assertEquals(1,f.consumed.size());
         assertEquals(1,f.linked.size());

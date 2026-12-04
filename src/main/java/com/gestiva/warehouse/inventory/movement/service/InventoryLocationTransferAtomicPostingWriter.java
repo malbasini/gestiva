@@ -448,13 +448,8 @@ public class InventoryLocationTransferAtomicPostingWriter {
 
         transfer.setOutMovementId(outId);
         transfer.setInMovementId(inId);
-        // OBS-08: blocco temporaneo fino al PASSO 11F.
-        // Il proxy Spring deve causare il rollback integrale.
-        if (lotId != null) {
-            throw new BusinessException(
-                    "Completamento LOT temporaneamente non abilitato."
-            );
-        }
+        // OBS-08: riconciliazione finale NONE e LOT.
+        // Ogni errore impedisce il completamento atomico.
 
         transfer.setStatus("POSTED");
 

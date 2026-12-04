@@ -362,17 +362,33 @@ class InventoryLocationTransferCoordinatorV14IntegrationTest {
 
         f.prepareNew(S);
 
-        var failure=assertThrows(
-            BusinessException.class,
-            ()->f.postV14(L,S));
+        when(f.writer.write(
+            T,C,W,I,L,S,D,Q,DATE,NOTES,KEY))
+            .thenReturn(700L);
 
-        assertTrue(failure.getMessage().contains(
-            "Posting LOT temporaneamente non abilitato"));
+        assertEquals(700L,f.postV14(L,S));
 
-        verify(f.validator)
+        var order=inOrder(
+            f.warehouses,
+            f.transfers,
+            f.validator,
+            f.writer);
+
+        order.verify(f.warehouses)
+            .findByTenantAndCompanyAndIdForUpdate(T,C,W);
+
+        order.verify(f.transfers)
+            .findByTenantIdAndCompanyIdAndOperationKey(
+                T,C,KEY);
+
+        order.verify(f.validator)
             .validateNewPosting(T,I,L);
 
-        verifyNoInteractions(f.writer,f.evidence);
+        order.verify(f.writer)
+            .write(T,C,W,I,L,S,D,Q,DATE,NOTES,KEY);
+
+        verifyNoMoreInteractions(f.writer);
+        verifyNoInteractions(f.evidence);
 
         f.noDirectPersistence();
     }
@@ -382,17 +398,14 @@ class InventoryLocationTransferCoordinatorV14IntegrationTest {
 
         var f=new F();
 
-        f.existing(L);
+        var existing=f.existing(L);
 
-        var failure=assertThrows(
-            BusinessException.class,
-            ()->f.postV14(L,S));
+        assertEquals(700L,f.postV14(L,S));
 
-        assertTrue(failure.getMessage().contains(
-            "Riutilizzo LOT temporaneamente non abilitato"));
+        verify(f.evidence)
+            .verifyPostedCompleteness(existing);
 
-        verifyNoInteractions(
-            f.validator,f.writer,f.evidence);
+        verifyNoInteractions(f.validator,f.writer);
 
         f.noDirectPersistence();
     }

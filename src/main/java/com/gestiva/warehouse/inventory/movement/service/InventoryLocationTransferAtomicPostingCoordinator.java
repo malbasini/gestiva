@@ -329,12 +329,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 );
             }
 
-            // OBS-08: protezione temporanea fino al PASSO 11F.
-            if (lotId != null) {
-                throw new BusinessException(
-                        "Riutilizzo LOT temporaneamente non abilitato."
-                );
-            }
+            // OBS-08: replay LOT subordinato alle evidenze V14.
 
             // Recupero tenant/company scoped e riconciliazione
             // completa delle evidenze FIFO persistite.
@@ -384,14 +379,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 lotId
         );
 
-        // OBS-08: il Writer supporta il contratto V14.
-        // Il posting LOT resta bloccato fino alla
-        // certificazione delle protezioni residue.
-        if (lotId != null) {
-            throw new BusinessException(
-                    "Posting LOT temporaneamente non abilitato."
-            );
-        }
+        // OBS-08: posting NONE e LOT con validazione V14.
 
         // Solo integrazione interna: i servizi pubblici
         // continuano a rifiutare ogni posting.
