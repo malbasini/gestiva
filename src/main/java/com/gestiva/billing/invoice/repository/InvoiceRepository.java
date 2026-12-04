@@ -92,6 +92,11 @@ public interface InvoiceRepository
             Long companyId
     );
 
+    List<Invoice> findByTenantIdAndCompanyId(
+            Long tenantId,
+            Long companyId
+    );
+
     List<Invoice> findByTenantIdAndCompanyIdAndCustomerIdOrderByInvoiceDateDescIdDesc(
             Long tenantId,
             Long companyId,

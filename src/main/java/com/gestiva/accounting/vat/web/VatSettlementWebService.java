@@ -4,11 +4,13 @@ import com.gestiva.billing.invoice.entity.Invoice;
 import com.gestiva.billing.invoice.entity.InvoiceLine;
 import com.gestiva.billing.invoice.repository.InvoiceLineRepository;
 import com.gestiva.billing.invoice.repository.InvoiceRepository;
+import com.gestiva.common.exception.BusinessException;
 import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.purchasing.invoice.entity.SupplierInvoice;
 import com.gestiva.purchasing.invoice.entity.SupplierInvoiceLine;
 import com.gestiva.purchasing.invoice.repository.SupplierInvoiceLineRepository;
 import com.gestiva.purchasing.invoice.repository.SupplierInvoiceRepository;
+import com.gestiva.security.company.context.CompanyContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,15 +27,31 @@ public class VatSettlementWebService {
     private final InvoiceLineRepository invoiceLineRepository;
     private final SupplierInvoiceRepository supplierInvoiceRepository;
     private final SupplierInvoiceLineRepository supplierInvoiceLineRepository;
+    private CompanyContext companyContext;
 
     public VatSettlementWebService(InvoiceRepository invoiceRepository,
                                    InvoiceLineRepository invoiceLineRepository,
                                    SupplierInvoiceRepository supplierInvoiceRepository,
-                                   SupplierInvoiceLineRepository supplierInvoiceLineRepository) {
+                                   SupplierInvoiceLineRepository supplierInvoiceLineRepository,
+                                   CompanyContext companyContext) {
+
+
+
         this.invoiceRepository = invoiceRepository;
         this.invoiceLineRepository = invoiceLineRepository;
         this.supplierInvoiceRepository = supplierInvoiceRepository;
         this.supplierInvoiceLineRepository = supplierInvoiceLineRepository;
+        this.companyContext = companyContext;
+    }
+
+    private Long requireCompanyId() {
+        Long companyId = companyContext.resolveCurrentCompanyId();
+        if (companyId == null) {
+            throw new BusinessException(
+                    "Nessuna società attiva selezionata."
+            );
+        }
+        return companyId;
     }
 
     public VatSettlementView calculateSettlement(Long tenantId, LocalDate dateFrom, LocalDate dateTo) {
@@ -93,8 +111,8 @@ public class VatSettlementWebService {
         BigDecimal salesTax = zero();
 
         List<Invoice> salesInvoices = invoiceRepository
-                .findByTenantIdAndCompanyIdAndInvoiceDateBetweenOrderByInvoiceDateAscInvoiceNumberAsc(
-                        tenantId, companyId, dateFrom, dateTo
+                .findByTenantIdAndCompanyId(
+                        tenantId, companyId
                 );
 
         for (Invoice invoice : salesInvoices) {
@@ -139,8 +157,8 @@ public class VatSettlementWebService {
         BigDecimal purchaseTax = zero();
 
         List<SupplierInvoice> purchaseInvoices = supplierInvoiceRepository
-                .findByTenantIdAndCompanyIdAndInvoiceDateBetweenOrderByInvoiceDateAscInvoiceNumberAsc(
-                        tenantId, companyId, dateFrom, dateTo
+                .findByTenantIdAndCompanyId(
+                        tenantId, companyId
                 );
 
         for (SupplierInvoice invoice : purchaseInvoices) {

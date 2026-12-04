@@ -73,6 +73,11 @@ public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice
             Long companyId
     );
 
+    List<SupplierInvoice> findByTenantIdAndCompanyId(
+            Long tenantId,
+            Long companyId
+    );
+
 
     // Gestiva V2 - Lettura esclusiva per registrazione fattura.
     // Utilizzare all'interno di una transazione attiva.
