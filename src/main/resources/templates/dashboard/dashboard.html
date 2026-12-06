@@ -196,19 +196,19 @@
             <div class="row g-3">
               <div class="col-md-4">
                 <div class="border rounded p-3">
-                  <div class="muted">Ricavi del periodo</div>
+                  <div class="muted">Ricavi da inizio anno</div>
                   <div class="h5 mb-0" th:text="${dashboard.formattedPeriodRevenue}">0,00</div>
                 </div>
               </div>
               <div class="col-md-4">
                 <div class="border rounded p-3">
-                  <div class="muted">Costi del periodo</div>
+                  <div class="muted">Costi da inizio anno</div>
                   <div class="h5 mb-0" th:text="${dashboard.formattedPeriodCost}">0,00</div>
                 </div>
               </div>
               <div class="col-md-4">
                 <div class="border rounded p-3">
-                  <div class="muted">Risultato del periodo</div>
+                  <div class="muted">Risultato da inizio anno</div>
                   <div class="h5 mb-0" th:text="${dashboard.formattedPeriodResult}">0,00</div>
                 </div>
               </div>
@@ -218,7 +218,7 @@
 
         <div class="col-lg-4">
           <div class="card p-3">
-            <h2 class="h5 mb-3">IVA</h2>
+            <h2 class="h5 mb-3">IVA - Anno corrente</h2>
             <div class="border rounded p-2 mb-2">
               <div class="muted">IVA vendite</div>
               <strong th:text="${dashboard.formattedVatSales}">0,00</strong>
@@ -228,7 +228,7 @@
               <strong th:text="${dashboard.formattedVatPurchases}">0,00</strong>
             </div>
             <div class="border rounded p-2">
-              <div class="muted">Saldo IVA</div>
+              <div class="muted">Differenza IVA cumulativa</div>
               <strong th:text="${dashboard.formattedVatBalance}">0,00</strong>
             </div>
           </div>

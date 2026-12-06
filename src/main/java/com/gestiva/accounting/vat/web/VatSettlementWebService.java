@@ -111,8 +111,8 @@ public class VatSettlementWebService {
         BigDecimal salesTax = zero();
 
         List<Invoice> salesInvoices = invoiceRepository
-                .findByTenantIdAndCompanyId(
-                        tenantId, companyId
+                .findByTenantIdAndCompanyIdAndInvoiceDateBetweenOrderByInvoiceDateAscInvoiceNumberAsc(
+                        tenantId, companyId, dateFrom, dateTo
                 );
 
         for (Invoice invoice : salesInvoices) {
@@ -157,8 +157,8 @@ public class VatSettlementWebService {
         BigDecimal purchaseTax = zero();
 
         List<SupplierInvoice> purchaseInvoices = supplierInvoiceRepository
-                .findByTenantIdAndCompanyId(
-                        tenantId, companyId
+                .findByTenantIdAndCompanyIdAndInvoiceDateBetweenOrderByInvoiceDateAscInvoiceNumberAsc(
+                        tenantId, companyId, dateFrom, dateTo
                 );
 
         for (SupplierInvoice invoice : purchaseInvoices) {

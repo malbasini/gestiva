@@ -160,17 +160,10 @@ public class IncomeStatementWebService {
 
     public IncomeStatementView build(Long tenantId, Long companyId, LocalDate dateFrom, LocalDate dateTo) {
 
-        //---------------------------------------------------------------------------------------------//
-        //******        MODIFICA DEL 04/12/2026 SBAGLIATO FILTRO  dateFrom AND dateTo
-        //--------------------------------------------------------------------------------------------//
-        //   List<JournalEntry> entries = journalEntryRepository
-        //   .findByTenantIdAndCompanyIdAndEntryDateBetweenOrderByEntryDateAscIdAsc(
-        //   tenantId, companyId, dateFrom, dateTo
-        //);
-
         List<JournalEntry> entries = journalEntryRepository
-                        .findByTenantIdAndCompanyIdOrderByEntryDateDescIdDesc(
-                                tenantId, companyId);
+                .findByTenantIdAndCompanyIdAndEntryDateBetweenOrderByEntryDateAscIdAsc(
+                        tenantId, companyId, dateFrom, dateTo
+                );
 
         IncomeStatementView view = new IncomeStatementView();
         view.setFormattedDateFrom(PdfFormatUtils.formatDate(dateFrom));

@@ -85,6 +85,13 @@ public class DashboardWebService {
     }
 
     public DashboardView build(Long tenantId, Long companyId) {
+        return build(tenantId, companyId, LocalDate.now());
+    }
+
+    DashboardView build(
+            Long tenantId,
+            Long companyId,
+            LocalDate referenceDate) {
 
         if (tenantId == null) {
             throw new IllegalStateException(
@@ -100,8 +107,9 @@ public class DashboardWebService {
 
         DashboardView view = new DashboardView();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to = LocalDate.now();
+        LocalDate to = java.util.Objects.requireNonNull(
+                referenceDate, "referenceDate");
+        LocalDate from = to.withDayOfYear(1);
 
         // =========================================================
         // KPI PRINCIPALI
