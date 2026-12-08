@@ -15,6 +15,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.Set;
+
+import org.springframework.core.Ordered;
 
 /**
  * Test-only support for physically independent
@@ -36,6 +40,47 @@ final class V14CommitTransactionalTestSupport {
         COMMIT_ATTEMPT
     }
 
+    enum Phase {
+
+        IDENTITY_VERIFICATION,
+
+        APPLICATION_CALLBACK,
+
+        POST_CALLBACK_VALIDATION,
+
+        COMMIT_REQUESTED,
+
+        BEFORE_COMMIT_ENTERED
+    }
+
+    private static final Set<String> VALID_ISOLATIONS =
+            Set.of(
+                    "READ-UNCOMMITTED",
+                    "READ-COMMITTED",
+                    "REPEATABLE-READ",
+                    "SERIALIZABLE"
+            );
+
+    private static final class Trace {
+
+        private final AtomicReference<Phase> phase =
+                new AtomicReference<>(
+                        Phase.IDENTITY_VERIFICATION
+                );
+
+        private final AtomicReference<String> isolation =
+                new AtomicReference<>();
+
+        private final AtomicInteger beforeCommitCalls =
+                new AtomicInteger();
+
+        private final AtomicInteger beforeCompletionCalls =
+                new AtomicInteger();
+
+        private final AtomicInteger afterCommitCalls =
+                new AtomicInteger();
+    }
+
     @FunctionalInterface
     interface Work<T> {
 
@@ -45,7 +90,12 @@ final class V14CommitTransactionalTestSupport {
     record Outcome<T>(
             T value,
             long connectionId,
-            int completionStatus) {
+            int completionStatus,
+            String isolation,
+            Phase lastPhase,
+            int beforeCommitCalls,
+            int beforeCompletionCalls,
+            int afterCommitCalls) {
 
         boolean committed() {
 
@@ -63,7 +113,26 @@ final class V14CommitTransactionalTestSupport {
     record FailedAttempt(
             RuntimeException failure,
             long connectionId,
-            int completionStatus) {
+            int completionStatus,
+            String isolation,
+            Phase lastPhase,
+            int beforeCommitCalls,
+            int beforeCompletionCalls,
+            int afterCommitCalls) {
+
+        boolean failedDuringApplicationCallback() {
+
+            return lastPhase == Phase.APPLICATION_CALLBACK
+                    && beforeCommitCalls == 0
+                    && afterCommitCalls == 0;
+        }
+
+        boolean reachedBeforeCommit() {
+
+            return lastPhase == Phase.BEFORE_COMMIT_ENTERED
+                    && beforeCommitCalls == 1
+                    && afterCommitCalls == 0;
+        }
 
         boolean rolledBack() {
 
@@ -276,7 +345,8 @@ final class V14CommitTransactionalTestSupport {
             Mode mode,
             Work<T> work,
             AtomicLong connectionId,
-            AtomicInteger completion) {
+            AtomicInteger completion,
+            Trace trace) {
 
         Objects.requireNonNull(mode);
 
@@ -297,6 +367,38 @@ final class V14CommitTransactionalTestSupport {
             TransactionSynchronizationManager
                     .registerSynchronization(
                             new TransactionSynchronization() {
+
+                                @Override
+                                public int getOrder() {
+
+                                    return Ordered.HIGHEST_PRECEDENCE;
+                                }
+
+                                @Override
+                                public void beforeCommit(
+                                        boolean readOnly) {
+
+                                    trace.phase.set(
+                                            Phase.BEFORE_COMMIT_ENTERED
+                                    );
+
+                                    trace.beforeCommitCalls
+                                            .incrementAndGet();
+                                }
+
+                                @Override
+                                public void beforeCompletion() {
+
+                                    trace.beforeCompletionCalls
+                                            .incrementAndGet();
+                                }
+
+                                @Override
+                                public void afterCommit() {
+
+                                    trace.afterCommitCalls
+                                            .incrementAndGet();
+                                }
 
                                 @Override
                                 public void afterCompletion(
@@ -323,9 +425,30 @@ final class V14CommitTransactionalTestSupport {
 
             connectionId.set(id);
 
+            String isolation = jdbc.queryForObject(
+                    "SELECT @@session.transaction_isolation",
+                    String.class
+            );
+
+            require(
+                    isolation != null
+                            && VALID_ISOLATIONS.contains(isolation),
+                    "Unknown effective transaction isolation"
+            );
+
+            trace.isolation.set(isolation);
+
             Scope scope = new Scope(mode, status, id);
 
+            trace.phase.set(
+                    Phase.APPLICATION_CALLBACK
+            );
+
             T value = work.execute(scope);
+
+            trace.phase.set(
+                    Phase.POST_CALLBACK_VALIDATION
+            );
 
             scope.assertActive();
 
@@ -353,6 +476,14 @@ final class V14CommitTransactionalTestSupport {
                 );
             }
 
+            if (mode == Mode.COMMIT_EXPECTED
+                    || mode == Mode.COMMIT_ATTEMPT) {
+
+                trace.phase.set(
+                        Phase.COMMIT_REQUESTED
+                );
+            }
+
             return value;
         });
     }
@@ -372,6 +503,8 @@ final class V14CommitTransactionalTestSupport {
         AtomicInteger completion =
                 new AtomicInteger(-1);
 
+        Trace trace = new Trace();
+
         T value;
 
         try {
@@ -380,7 +513,8 @@ final class V14CommitTransactionalTestSupport {
                     mode,
                     work,
                     connectionId,
-                    completion
+                    completion,
+                    trace
             );
 
         } finally {
@@ -403,10 +537,42 @@ final class V14CommitTransactionalTestSupport {
                 "Missing transaction connection identity"
         );
 
+        require(
+                trace.isolation.get() != null,
+                "Missing effective transaction isolation"
+        );
+
+        require(
+                trace.beforeCompletionCalls.get() == 1,
+                "Unexpected beforeCompletion count"
+        );
+
+        if (mode == Mode.COMMIT_EXPECTED) {
+
+            require(
+                    trace.beforeCommitCalls.get() == 1
+                            && trace.afterCommitCalls.get() == 1,
+                    "Expected commit lifecycle not observed"
+            );
+
+        } else {
+
+            require(
+                    trace.beforeCommitCalls.get() == 0
+                            && trace.afterCommitCalls.get() == 0,
+                    "Unexpected commit lifecycle in rollback-only scope"
+            );
+        }
+
         return new Outcome<>(
                 value,
                 connectionId.get(),
-                completion.get()
+                completion.get(),
+                trace.isolation.get(),
+                trace.phase.get(),
+                trace.beforeCommitCalls.get(),
+                trace.beforeCompletionCalls.get(),
+                trace.afterCommitCalls.get()
         );
     }
 
@@ -426,6 +592,8 @@ final class V14CommitTransactionalTestSupport {
         AtomicInteger completion =
                 new AtomicInteger(-1);
 
+        Trace trace = new Trace();
+
         RuntimeException failure = null;
 
         try {
@@ -434,7 +602,8 @@ final class V14CommitTransactionalTestSupport {
                     Mode.COMMIT_ATTEMPT,
                     work,
                     connectionId,
-                    completion
+                    completion,
+                    trace
             );
 
         } catch (RuntimeException ex) {
@@ -463,10 +632,30 @@ final class V14CommitTransactionalTestSupport {
                 "Rejected commit did not report rollback"
         );
 
+        require(
+                trace.isolation.get() != null,
+                "Failure occurred before isolation observation"
+        );
+
+        require(
+                trace.beforeCompletionCalls.get() == 1,
+                "Unexpected rejected transaction completion callbacks"
+        );
+
+        require(
+                trace.afterCommitCalls.get() == 0,
+                "Rejected transaction reported afterCommit"
+        );
+
         return new FailedAttempt(
                 failure,
                 connectionId.get(),
-                completion.get()
+                completion.get(),
+                trace.isolation.get(),
+                trace.phase.get(),
+                trace.beforeCommitCalls.get(),
+                trace.beforeCompletionCalls.get(),
+                trace.afterCommitCalls.get()
         );
     }
 

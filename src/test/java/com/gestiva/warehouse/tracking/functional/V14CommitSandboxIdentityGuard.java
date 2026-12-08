@@ -5,6 +5,9 @@ import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -68,7 +71,9 @@ final class V14CommitSandboxIdentityGuard {
                    @@session.unique_checks,
                    @@session.transaction_read_only,
                    @@global.event_scheduler,
-                   CONNECTION_ID()
+                   CONNECTION_ID(),
+                   @@global.read_only,
+                   @@global.super_read_only
             """;
 
     private V14CommitSandboxIdentityGuard() {
@@ -173,13 +178,104 @@ final class V14CommitSandboxIdentityGuard {
         ).toAbsolutePath().normalize();
     }
 
-    private static Path normalizedPath(Object value) {
+    private static Path realIdentityPath(Object value) {
 
         require(value != null, "Missing server path");
 
-        return Path.of(value.toString())
-                .toAbsolutePath()
-                .normalize();
+        Path lexical = Path.of(value.toString());
+
+        require(
+                lexical.isAbsolute(),
+                "Server path must be absolute"
+        );
+
+        lexical = lexical.normalize();
+
+        try {
+
+            Path real = lexical.toRealPath();
+
+            require(
+                    real.equals(lexical),
+                    "Symbolic or aliased server path forbidden"
+            );
+
+            return real;
+
+        } catch (IOException ex) {
+
+            throw new IllegalStateException(
+                    "Server identity path cannot be resolved",
+                    ex
+            );
+        }
+    }
+
+    private static void validatePhysicalPaths(
+            Object dataDirectory,
+            Object socketPath) {
+
+        Path root = expectedRoot();
+
+        Path realRoot = realIdentityPath(root);
+
+        Path expectedData = root.resolve("data");
+
+        Path expectedSocket = root.resolve("mysql.sock");
+
+        require(
+                Files.isDirectory(
+                        expectedData,
+                        LinkOption.NOFOLLOW_LINKS
+                ),
+                "Dedicated MySQL data directory missing"
+        );
+
+        require(
+                Files.exists(
+                        expectedSocket,
+                        LinkOption.NOFOLLOW_LINKS
+                ),
+                "Dedicated MySQL socket missing"
+        );
+
+        require(
+                !Files.isSymbolicLink(expectedSocket),
+                "Dedicated MySQL socket must not be a symlink"
+        );
+
+        Path realData = realIdentityPath(dataDirectory);
+
+        Path realSocket = realIdentityPath(socketPath);
+
+        require(
+                realData.equals(expectedData)
+                        && realData.startsWith(realRoot),
+                "Unexpected physical MySQL data directory"
+        );
+
+        require(
+                realSocket.equals(expectedSocket)
+                        && realSocket.startsWith(realRoot),
+                "Unexpected physical MySQL socket"
+        );
+    }
+
+    private static long flag(Object value) {
+
+        if (value instanceof Boolean bool) {
+
+            return bool ? 1L : 0L;
+        }
+
+        long numeric = number(value);
+
+        require(
+                numeric == 0L || numeric == 1L,
+                "Invalid MySQL boolean identity field"
+        );
+
+        return numeric;
     }
 
     private static long number(Object value) {
@@ -197,7 +293,7 @@ final class V14CommitSandboxIdentityGuard {
             Boolean expectedReadOnly) {
 
         require(
-                row != null && row.length == 12,
+                row != null && row.length == 14,
                 "Incomplete physical database identity"
         );
 
@@ -225,17 +321,7 @@ final class V14CommitSandboxIdentityGuard {
                 "Unexpected authenticated MySQL account"
         );
 
-        require(
-                expectedRoot().resolve("data")
-                        .equals(normalizedPath(row[4])),
-                "Unexpected MySQL data directory"
-        );
-
-        require(
-                expectedRoot().resolve("mysql.sock")
-                        .equals(normalizedPath(row[5])),
-                "Unexpected MySQL socket"
-        );
+        validatePhysicalPaths(row[4], row[5]);
 
         require(
                 expectedUuid().equalsIgnoreCase(
@@ -245,19 +331,19 @@ final class V14CommitSandboxIdentityGuard {
         );
 
         require(
-                number(row[7]) == 1,
+                flag(row[7]) == 1,
                 "Foreign key checks must be enabled"
         );
 
         require(
-                number(row[8]) == 1,
+                flag(row[8]) == 1,
                 "Unique checks must be enabled"
         );
 
         if (expectedReadOnly != null) {
 
             require(
-                    number(row[9])
+                    flag(row[9])
                             == (expectedReadOnly ? 1 : 0),
                     "Unexpected session read-only state"
             );
@@ -272,6 +358,16 @@ final class V14CommitSandboxIdentityGuard {
                                 scheduler
                         ),
                 "MySQL event scheduler must be disabled"
+        );
+
+        require(
+                flag(row[12]) == 0L,
+                "Dedicated MySQL instance is globally read-only"
+        );
+
+        require(
+                flag(row[13]) == 0L,
+                "Dedicated MySQL instance is super-read-only"
         );
 
         long connectionId = number(row[11]);
@@ -291,6 +387,11 @@ final class V14CommitSandboxIdentityGuard {
     private static void verifyBeforeDatasource() {
 
         assertExecutionAuthorized();
+
+        validatePhysicalPaths(
+                expectedRoot().resolve("data"),
+                expectedRoot().resolve("mysql.sock")
+        );
 
         Properties properties = new Properties();
 
@@ -327,7 +428,7 @@ final class V14CommitSandboxIdentityGuard {
                         "No MySQL identity row"
                 );
 
-                Object[] row = new Object[12];
+                Object[] row = new Object[14];
 
                 for (int i = 0; i < row.length; i++) {
 
@@ -489,7 +590,7 @@ final class V14CommitSandboxIdentityGuard {
                 IDENTITY_SQL,
                 (rs, rowNum) -> {
 
-                    Object[] row = new Object[12];
+                    Object[] row = new Object[14];
 
                     for (int i = 0; i < row.length; i++) {
 
