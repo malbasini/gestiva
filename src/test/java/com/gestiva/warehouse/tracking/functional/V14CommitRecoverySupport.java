@@ -286,6 +286,8 @@ final class V14CommitRecoverySupport {
 
         boolean independentlyVerified() {
 
+            validateSemanticHistory(records);
+
             return records.getLast().equals(
                     "CLEANUP_INDEPENDENTLY_VERIFIED\tPASS"
             ) || records.getLast().equals(
@@ -441,6 +443,8 @@ final class V14CommitRecoverySupport {
                     "Unexpected empty journal record"
             );
 
+            validateSemanticHistory(records);
+
             return new VerifiedJournal(
                     records,
                     previous
@@ -454,6 +458,454 @@ final class V14CommitRecoverySupport {
             );
         }
     }
+
+
+    /**
+     * Validate the critical durable journal transitions.
+     *
+     * Non-critical diagnostic events remain compatible
+     * with the existing scenario suites.
+     *
+     * An interrupted journal may contain a valid prefix.
+     * A terminal record, however, requires a complete
+     * and coherent critical-event sequence.
+     */
+    static void validateSemanticHistory(
+            List<String> records) {
+
+        require(
+                records != null && !records.isEmpty(),
+                "Missing semantic journal history"
+        );
+
+        String[] header = records.getFirst()
+                .split("\t", -1);
+
+        require(
+                header.length == 6
+                        && "INTENT".equals(header[0]),
+                "Invalid semantic journal header"
+        );
+
+        String historicalDigest = null;
+
+        String pendingPlan = null;
+
+        String planDigest = null;
+
+        int planRows = -1;
+
+        String acquiredDigest = null;
+
+        String recoveryIntent = null;
+
+        int cleanupIntentRows = -1;
+
+        int cleanupCommittedRows = -1;
+
+        int recoveryResolvedRows = -1;
+
+        boolean scenarioAssertionsPassed = false;
+
+        boolean terminal = false;
+
+        for (int i = 1; i < records.size(); i++) {
+
+            String[] fields = records.get(i)
+                    .split("\t", -1);
+
+            require(
+                    fields.length == 2,
+                    "Invalid semantic journal event"
+            );
+
+            String event = fields[0];
+
+            String value = fields[1];
+
+            require(
+                    !terminal,
+                    "Journal event follows terminal verification"
+            );
+
+            switch (event) {
+
+                case "HISTORICAL_MASTER_BASELINE" -> {
+
+                    require(
+                            i == 1
+                                    && historicalDigest == null
+                                    && isJournalDigest(value),
+                            "Invalid historical baseline transition"
+                    );
+
+                    historicalDigest = value;
+                }
+
+                case "SCENARIO_ASSERTIONS" -> {
+
+                    require(
+                            "PASS".equals(value),
+                            "Invalid scenario assertion result"
+                    );
+
+                    require(
+                            !scenarioAssertionsPassed,
+                            "Duplicate scenario assertion result"
+                    );
+
+                    scenarioAssertionsPassed = true;
+                }
+
+                case "CLEANUP_PLAN_IDS" -> {
+
+                    require(
+                            historicalDigest != null,
+                            "Cleanup plan requires historical baseline"
+                    );
+
+                    planRows = validateCanonicalPlan(value);
+
+                    pendingPlan = value;
+
+                    planDigest = null;
+
+                    /*
+                     * A new plan supersedes the prior
+                     * approval unless it is the exact
+                     * plan re-recorded by active cleanup.
+                     */
+                    cleanupIntentRows = -1;
+                    cleanupCommittedRows = -1;
+                    recoveryResolvedRows = -1;
+                }
+
+                case "CLEANUP_PLAN_DIGEST" -> {
+
+                    require(
+                            pendingPlan != null
+                                    && historicalDigest != null
+                                    && isJournalDigest(value),
+                            "Cleanup plan digest lacks exact plan"
+                    );
+
+                    require(
+                            i > 1
+                                    && records.get(i - 1)
+                                            .startsWith(
+                                                    "CLEANUP_PLAN_IDS\t"
+                                            ),
+                            "Cleanup plan digest is not adjacent"
+                    );
+
+                    String calculated = digest(
+                            "CMT-CLEANUP-PLAN-V1\n"
+                                    + header[1] + "\n"
+                                    + header[2] + "\n"
+                                    + header[3] + "\n"
+                                    + historicalDigest + "\n"
+                                    + pendingPlan
+                    );
+
+                    require(
+                            value.equals(calculated),
+                            "Semantic cleanup plan digest mismatch"
+                    );
+
+                    if (acquiredDigest != null
+                            && !acquiredDigest.equals(value)) {
+
+                        acquiredDigest = null;
+                        recoveryIntent = null;
+                    }
+
+                    planDigest = value;
+
+                    pendingPlan = null;
+                }
+
+                case "RECOVERY_PLAN_ACQUIRED" -> {
+
+                    require(
+                            historicalDigest != null
+                                    && value.equals(planDigest)
+                                    && pendingPlan == null
+                                    && i > 1
+                                    && records.get(i - 1).equals(
+                                            "CLEANUP_PLAN_DIGEST\t"
+                                                    + value
+                                    ),
+                            "Recovery acquisition lacks exact durable plan"
+                    );
+
+                    acquiredDigest = value;
+
+                    recoveryIntent = null;
+
+                    recoveryResolvedRows = -1;
+                }
+
+                case "RECOVERY_EXECUTION_INTENT" -> {
+
+                    require(
+                            historicalDigest != null
+                                    && value.equals(acquiredDigest)
+                                    && value.equals(planDigest)
+                                    && pendingPlan == null,
+                            "Recovery intent lacks acquired plan"
+                    );
+
+                    require(
+                            recoveryIntent == null,
+                            "Recovery execution already attempted; inspect again"
+                    );
+
+                    recoveryIntent = value;
+                }
+
+                case "CLEANUP_INTENT" -> {
+
+                    int rows = journalRowCount(value);
+
+                    require(
+                            historicalDigest != null
+                                    && planDigest != null
+                                    && pendingPlan == null
+                                    && rows == planRows
+                                    && rows > 0
+                                    && cleanupIntentRows == -1,
+                            "Cleanup intent lacks exact durable plan"
+                    );
+
+                    require(
+                            scenarioAssertionsPassed
+                                    || planDigest.equals(
+                                            recoveryIntent
+                                    ),
+                            "Cleanup intent lacks successful scenario or recovery approval"
+                    );
+
+                    cleanupIntentRows = rows;
+                }
+
+                case "CLEANUP_COMMITTED" -> {
+
+                    int rows = journalRowCount(value);
+
+                    require(
+                            scenarioAssertionsPassed
+                                    && cleanupIntentRows >= 0
+                                    && cleanupCommittedRows == -1
+                                    && rows == cleanupIntentRows,
+                            "Cleanup commit lacks matching intent"
+                    );
+
+                    cleanupCommittedRows = rows;
+                }
+
+                case "RECOVERY_CLEANUP_RESOLVED" -> {
+
+                    int rows = journalRowCount(value);
+
+                    require(
+                            recoveryIntent != null
+                                    && recoveryIntent.equals(planDigest)
+                                    && pendingPlan == null
+                                    && recoveryResolvedRows == -1
+                                    && rows == planRows,
+                            "Recovery resolution lacks approved plan"
+                    );
+
+                    require(
+                            rows == 0
+                                    || rows == cleanupIntentRows,
+                            "Recovery resolution lacks cleanup intent"
+                    );
+
+                    recoveryResolvedRows = rows;
+                }
+
+                case "CLEANUP_INDEPENDENTLY_VERIFIED" -> {
+
+                    require(
+                            "PASS".equals(value)
+                                    && historicalDigest != null
+                                    && scenarioAssertionsPassed
+                                    && cleanupCommittedRows >= 0
+                                    && cleanupCommittedRows
+                                            == cleanupIntentRows
+                                    && pendingPlan == null,
+                            "Terminal cleanup lacks verified commit sequence"
+                    );
+
+                    terminal = true;
+                }
+
+                case "RECOVERY_INDEPENDENTLY_VERIFIED" -> {
+
+                    require(
+                            "PASS".equals(value)
+                                    && historicalDigest != null
+                                    && recoveryIntent != null
+                                    && recoveryResolvedRows >= 0
+                                    && recoveryResolvedRows == planRows
+                                    && pendingPlan == null,
+                            "Terminal recovery lacks verified resolution sequence"
+                    );
+
+                    terminal = true;
+                }
+
+                default -> {
+                    // Preserve existing diagnostic events.
+                }
+            }
+        }
+    }
+
+    private static boolean isJournalDigest(String value) {
+
+        return value != null
+                && value.matches("[a-f0-9]{64}");
+    }
+
+    private static int journalRowCount(String value) {
+
+        require(
+                value != null
+                        && value.matches("0|[1-9][0-9]*"),
+                "Invalid journal row count"
+        );
+
+        try {
+
+            return Integer.parseInt(value);
+
+        } catch (NumberFormatException ex) {
+
+            throw new IllegalStateException(
+                    "Journal row count exceeds supported range",
+                    ex
+            );
+        }
+    }
+
+    private static int validateCanonicalPlan(
+            String canonical) {
+
+        Set<String> expected =
+                new TreeSet<>(
+                        V14CommittedPostingFixtureFactory
+                                .TARGET_TABLES
+                );
+
+        expected.add("tenant");
+        expected.add("company");
+
+        Map<String, List<Long>> ids =
+                new java.util.LinkedHashMap<>();
+
+        int total = 0;
+
+        for (String part : canonical.split(";", -1)) {
+
+            String[] fields = part.split("=", -1);
+
+            require(
+                    fields.length == 2
+                            && expected.contains(fields[0])
+                            && !ids.containsKey(fields[0]),
+                    "Invalid canonical journal plan table"
+            );
+
+            List<Long> values = new ArrayList<>();
+
+            long previous = 0;
+
+            if (!fields[1].isEmpty()) {
+
+                for (String id : fields[1].split(",", -1)) {
+
+                    require(
+                            id.matches("[1-9][0-9]*"),
+                            "Invalid canonical journal plan ID"
+                    );
+
+                    long parsed;
+
+                    try {
+
+                        parsed = Long.parseLong(id);
+
+                    } catch (NumberFormatException ex) {
+
+                        throw new IllegalStateException(
+                                "Journal plan ID exceeds supported range",
+                                ex
+                        );
+                    }
+
+                    require(
+                            parsed > previous,
+                            "Non-canonical or duplicate journal plan ID"
+                    );
+
+                    values.add(parsed);
+
+                    previous = parsed;
+
+                    total = Math.addExact(total, 1);
+                }
+            }
+
+            ids.put(fields[0], List.copyOf(values));
+        }
+
+        require(
+                ids.keySet().equals(expected),
+                "Incomplete canonical journal plan"
+        );
+
+        var plan =
+                new V14CommitFixtureCleanup.CleanupPlan(ids);
+
+        require(
+                canonical.equals(canonicalCleanupPlan(plan)),
+                "Non-canonical journal plan encoding"
+        );
+
+        return total;
+    }
+
+    /**
+     * APPLY must refer to the latest complete acquired
+     * plan, not merely a digest supplied by the caller.
+     *
+     * A previous execution attempt requires another
+     * INSPECT before APPLY may be attempted again.
+     */
+    static void requireAcquiredRecoveryPlan(
+            V14CommittedPostingFixtureFactory.Journal journal,
+            String approvedDigest) {
+
+        List<String> records = journal.lines();
+
+        validateSemanticHistory(records);
+
+        require(
+                isJournalDigest(approvedDigest),
+                "Invalid approved recovery digest"
+        );
+
+        require(
+                records.getLast().equals(
+                        "RECOVERY_PLAN_ACQUIRED\t"
+                                + approvedDigest
+                ),
+                "Approved recovery plan must be the latest durable acquisition"
+        );
+    }
+
 
     private static void validatePayload(
             long sequence,
@@ -991,6 +1443,447 @@ final class V14CommitRecoverySupport {
      * An explicit authorization will be required at
      * physical execution time.
      */
+
+    /**
+     * Full historical-content certificate.
+     *
+     * The expected digest must come from the sealed
+     * independent F.8A baseline, never from a fresh
+     * calculation immediately before cleanup.
+     *
+     * Target tables are originally empty.
+     * Only explicitly owned tenant/company rows may
+     * be excluded from historical-content comparison.
+     */
+    private record HistoricalContent(
+            Map<String, String> tableDigests,
+            String certificateDigest) {
+    }
+
+    private static HistoricalContent historicalContent() {
+
+        String expectedDigest = System.getenv(
+                "GESTIVA_CMT_HISTORICAL_CONTENT_SHA256"
+        );
+
+        require(
+                isJournalDigest(expectedDigest),
+                "Historical content certificate digest required"
+        );
+
+        Path root = expectedJournalDirectory().getParent();
+
+        Path file = root.resolve(
+                "historical-content.tsv"
+        );
+
+        try {
+
+            require(
+                    file.isAbsolute()
+                            && Files.isRegularFile(
+                                    file,
+                                    LinkOption.NOFOLLOW_LINKS
+                            )
+                            && file.toRealPath().equals(file),
+                    "Invalid historical content certificate path"
+            );
+
+            require(
+                    Files.size(file) > 0
+                            && Files.size(file) <= 65536,
+                    "Invalid historical content certificate size"
+            );
+
+            byte[] bytes = Files.readAllBytes(file);
+
+            require(
+                    bytes.length > 0
+                            && bytes.length <= 65536,
+                    "Historical content certificate exceeds limit"
+            );
+
+            String actualDigest =
+                    java.util.HexFormat.of().formatHex(
+                            java.security.MessageDigest
+                                    .getInstance("SHA-256")
+                                    .digest(bytes)
+                    );
+
+            require(
+                    expectedDigest.equals(actualDigest),
+                    "Historical content certificate digest mismatch"
+            );
+
+            String content =
+                    StandardCharsets.UTF_8.newDecoder()
+                            .onMalformedInput(
+                                    java.nio.charset.CodingErrorAction.REPORT
+                            )
+                            .onUnmappableCharacter(
+                                    java.nio.charset.CodingErrorAction.REPORT
+                            )
+                            .decode(
+                                    java.nio.ByteBuffer.wrap(bytes)
+                            ).toString();
+
+            require(
+                    content.endsWith("\n")
+                            && !content.contains("\r"),
+                    "Invalid historical content certificate format"
+            );
+
+            String[] lines = content.split("\n", -1);
+
+            require(
+                    lines.length == 72,
+                    "Expected exactly 70 historical table digests"
+            );
+
+            String expectedHeader =
+                    "CMT-HISTORICAL-CONTENT-V1\t"
+                            + System.getenv(
+                                    "GESTIVA_CMT_SERVER_UUID"
+                            )
+                            + "\t33309";
+
+            require(
+                    expectedHeader.equals(lines[0]),
+                    "Historical content certificate identity mismatch"
+            );
+
+            Map<String, String> values =
+                    new java.util.TreeMap<>();
+
+            String previous = "";
+
+            for (int i = 1; i < lines.length - 1; i++) {
+
+                String[] fields = lines[i].split(
+                        "\t", -1
+                );
+
+                require(
+                        fields.length == 2
+                                && fields[0].matches(
+                                        "[A-Za-z0-9_]+"
+                                )
+                                && isJournalDigest(fields[1])
+                                && fields[0].compareTo(previous) > 0,
+                        "Invalid historical table certificate record"
+                );
+
+                require(
+                        values.put(fields[0], fields[1]) == null,
+                        "Duplicate historical table certificate"
+                );
+
+                previous = fields[0];
+            }
+
+            require(
+                    values.size() == 70,
+                    "Historical table certificate count mismatch"
+            );
+
+            require(
+                    values.keySet().containsAll(
+                            V14CommittedPostingFixtureFactory
+                                    .TARGET_TABLES
+                    )
+                            && values.containsKey("tenant")
+                            && values.containsKey("company"),
+                    "Historical certificate scope incomplete"
+            );
+
+            return new HistoricalContent(
+                    Map.copyOf(values),
+                    actualDigest
+            );
+
+        } catch (
+                IOException
+                | java.security.NoSuchAlgorithmException ex
+        ) {
+
+            throw new IllegalStateException(
+                    "Historical content certificate validation failed",
+                    ex
+            );
+        }
+    }
+
+    private static void writeCanonicalField(
+            java.io.DataOutputStream output,
+            String value) throws IOException {
+
+        byte[] bytes = value.getBytes(
+                StandardCharsets.UTF_8
+        );
+
+        output.writeInt(bytes.length);
+
+        output.write(bytes);
+    }
+
+    /**
+     * Deterministic full-column JDBC encoding.
+     * Rows are sorted by their complete binary encoding.
+     * SQL NULL differs from the empty value.
+     * JDBC types and column names are part of the digest.
+     *
+     * No assumption that every table has an id column.
+     */
+    static String historicalTableDigest(
+            JdbcTemplate jdbc,
+            String table,
+            Set<Long> retainedMasterIds) {
+
+        require(
+                table.matches("[A-Za-z0-9_]+"),
+                "Invalid historical table identifier"
+        );
+
+        require(
+                retainedMasterIds == null
+                        || "tenant".equals(table)
+                        || "company".equals(table),
+                "Master filter outside approved tables"
+        );
+
+        String sql = "SELECT * FROM `" + table + "`";
+
+        return jdbc.query(
+                sql,
+                (org.springframework.jdbc.core.ResultSetExtractor<String>)
+                rs -> {
+
+                    try {
+
+                        var metadata = rs.getMetaData();
+
+                        int columns = metadata.getColumnCount();
+
+                        var digest =
+                                java.security.MessageDigest
+                                        .getInstance("SHA-256");
+
+                        var schemaBytes =
+                                new java.io.ByteArrayOutputStream();
+
+                        try (
+                                var out =
+                                        new java.io.DataOutputStream(
+                                                schemaBytes
+                                        )
+                        ) {
+
+                            writeCanonicalField(out, table);
+
+                            out.writeInt(columns);
+
+                            for (int i = 1; i <= columns; i++) {
+
+                                writeCanonicalField(
+                                        out,
+                                        metadata.getColumnName(i)
+                                );
+
+                                out.writeInt(
+                                        metadata.getColumnType(i)
+                                );
+
+                                writeCanonicalField(
+                                        out,
+                                        metadata.getColumnTypeName(i)
+                                );
+
+                                out.writeInt(
+                                        metadata.getPrecision(i)
+                                );
+
+                                out.writeInt(
+                                        metadata.getScale(i)
+                                );
+                            }
+                        }
+
+                        digest.update(
+                                schemaBytes.toByteArray()
+                        );
+
+                        List<byte[]> rows =
+                                new ArrayList<>();
+
+                        Set<Long> observedMasters =
+                                new HashSet<>();
+
+                        while (rs.next()) {
+
+                            if (retainedMasterIds != null) {
+
+                                long id = rs.getLong("id");
+
+                                require(
+                                        !rs.wasNull() && id > 0,
+                                        "Invalid master row identity"
+                                );
+
+                                if (!retainedMasterIds.contains(id)) {
+                                    continue;
+                                }
+
+                                require(
+                                        observedMasters.add(id),
+                                        "Duplicate historical master row"
+                                );
+                            }
+
+                            var rowBytes =
+                                    new java.io.ByteArrayOutputStream();
+
+                            try (
+                                    var out =
+                                            new java.io.DataOutputStream(
+                                                    rowBytes
+                                            )
+                            ) {
+
+                                for (int i = 1; i <= columns; i++) {
+
+                                    byte[] value = rs.getBytes(i);
+
+                                    if (value == null) {
+
+                                        out.writeInt(-1);
+
+                                    } else {
+
+                                        out.writeInt(value.length);
+
+                                        out.write(value);
+                                    }
+                                }
+                            }
+
+                            rows.add(rowBytes.toByteArray());
+                        }
+
+                        if (retainedMasterIds != null) {
+
+                            require(
+                                    retainedMasterIds.equals(
+                                            observedMasters
+                                    ),
+                                    "Historical master content missing"
+                            );
+                        }
+
+                        rows.sort(
+                                java.util.Arrays::compareUnsigned
+                        );
+
+                        digest.update(
+                                java.nio.ByteBuffer.allocate(4)
+                                        .putInt(rows.size())
+                                        .array()
+                        );
+
+                        for (byte[] row : rows) {
+
+                            digest.update(
+                                    java.nio.ByteBuffer.allocate(4)
+                                            .putInt(row.length)
+                                            .array()
+                            );
+
+                            digest.update(row);
+                        }
+
+                        return java.util.HexFormat.of()
+                                .formatHex(digest.digest());
+
+                    } catch (
+                            IOException
+                            | java.security.NoSuchAlgorithmException ex
+                    ) {
+
+                        throw new IllegalStateException(
+                                "Historical row encoding failed",
+                                ex
+                        );
+                    }
+                }
+        );
+    }
+
+    /**
+     * Before fixture writes and before cleanup, compare
+     * all non-target tables and historical master rows.
+     *
+     * During independent post-cleanup verification,
+     * compare all 70 tables, including the empty targets.
+     */
+    static void assertHistoricalContent(
+            JdbcTemplate jdbc,
+            boolean includeTargetTables) {
+
+        HistoricalContent certificate = historicalContent();
+
+        HistoricalMasters masters = historicalMasters();
+
+        List<String> liveTables = jdbc.queryForList(
+                """
+                SELECT TABLE_NAME
+                FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_TYPE='BASE TABLE'
+                ORDER BY TABLE_NAME
+                """,
+                String.class
+        );
+
+        require(
+                liveTables.size() == 70
+                        && new HashSet<>(liveTables).equals(
+                                certificate.tableDigests().keySet()
+                        ),
+                "Physical historical table inventory mismatch"
+        );
+
+        for (String table : liveTables) {
+
+            if (!includeTargetTables
+                    && V14CommittedPostingFixtureFactory
+                            .TARGET_TABLES.contains(table)) {
+
+                continue;
+            }
+
+            Set<Long> retained = switch (table) {
+
+                case "tenant" -> masters.tenants();
+
+                case "company" -> masters.companies();
+
+                default -> null;
+            };
+
+            String actual = historicalTableDigest(
+                    jdbc,
+                    table,
+                    retained
+            );
+
+            require(
+                    certificate.tableDigests()
+                            .get(table).equals(actual),
+                    "Historical content changed: " + table
+            );
+        }
+    }
+
+
     static boolean recoveryMode() {
 
         return "RECOVERY_ONLY".equals(
@@ -1050,7 +1943,10 @@ final class V14CommitRecoverySupport {
                 V14CommittedPostingFixtureFactory.Journal
                         .reopen(requested);
 
-        requireHistoricalBinding(journal);
+        if (journal.lines().size() != 1) {
+
+            requireHistoricalBinding(journal);
+        }
 
         return journal;
     }
@@ -1073,6 +1969,65 @@ final class V14CommitRecoverySupport {
             V14CommitTransactionalTestSupport tx) {
 
         var journal = recoveryJournal(file);
+
+        if (journal.lines().size() == 1) {
+
+            var pristine = tx.execute(
+                    READ_ONLY,
+                    scope -> {
+
+                        assertHistoricalContent(jdbc, true);
+
+                        HistoricalMasters masters =
+                                historicalMasters();
+
+                        require(
+                                new HashSet<>(
+                                        jdbc.queryForList(
+                                                "SELECT id FROM tenant",
+                                                Long.class
+                                        )
+                                ).equals(masters.tenants()),
+                                "Header-only tenant ownership mismatch"
+                        );
+
+                        require(
+                                new HashSet<>(
+                                        jdbc.queryForList(
+                                                "SELECT id FROM company",
+                                                Long.class
+                                        )
+                                ).equals(masters.companies()),
+                                "Header-only company ownership mismatch"
+                        );
+
+                        for (String table :
+                                V14CommittedPostingFixtureFactory
+                                        .TARGET_TABLES) {
+
+                            Long count = jdbc.queryForObject(
+                                    "SELECT COUNT(*) FROM `"
+                                            + table + "`",
+                                    Long.class
+                            );
+
+                            require(
+                                    count != null && count == 0,
+                                    "Header-only recovery has fixture rows"
+                            );
+                        }
+
+                        return null;
+                    }
+            );
+
+            require(
+                    pristine.rolledBack(),
+                    "Header-only recovery verification did not roll back"
+            );
+
+            bindHistoricalMasters(journal);
+        }
 
         var cleanup = new V14CommitFixtureCleanup(
                 jdbc,
@@ -1138,6 +2093,11 @@ final class V14CommitRecoverySupport {
 
         var journal = recoveryJournal(file);
 
+        requireAcquiredRecoveryPlan(
+                journal,
+                approvedDigest
+        );
+
         var cleanup = new V14CommitFixtureCleanup(
                 jdbc,
                 journal
@@ -1160,6 +2120,11 @@ final class V14CommitRecoverySupport {
                         cleanupPlanDigest(journal, expected)
                 ),
                 "Approved recovery plan no longer matches"
+        );
+
+        requireAcquiredRecoveryPlan(
+                journal,
+                approvedDigest
         );
 
         journal.event(

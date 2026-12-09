@@ -392,6 +392,22 @@ final class V14CommittedPostingFixtureFactory {
                     "Journal record terminator missing"
             );
 
+            if (!create) {
+
+                List<String> prospective =
+                        new ArrayList<>(lines());
+
+                prospective.add(
+                        value.substring(
+                                0,
+                                value.length() - 1
+                        )
+                );
+
+                V14CommitRecoverySupport
+                        .validateSemanticHistory(prospective);
+            }
+
             String payload = value.substring(
                     0,
                     value.length() - 1
@@ -562,6 +578,9 @@ final class V14CommittedPostingFixtureFactory {
      */
     void assertCleanStart(
             V14CommitTransactionalTestSupport.Scope scope) {
+
+        V14CommitRecoverySupport
+                .assertHistoricalContent(jdbc, true);
 
         scope.assertWritable();
 

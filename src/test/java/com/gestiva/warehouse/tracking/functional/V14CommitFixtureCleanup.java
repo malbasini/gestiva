@@ -397,6 +397,9 @@ final class V14CommitFixtureCleanup {
     CleanupPlan reconcile(
             V14CommitTransactionalTestSupport.Scope scope) {
 
+        V14CommitRecoverySupport
+                .assertHistoricalContent(jdbc, false);
+
         scope.assertWritable();
 
         journal.lines();
@@ -939,6 +942,9 @@ final class V14CommitFixtureCleanup {
             V14CommitTransactionalTestSupport.Scope scope,
             CleanupPlan expected) {
 
+        V14CommitRecoverySupport
+                .assertHistoricalContent(jdbc, false);
+
         scope.assertWritable();
 
         require(
@@ -1035,6 +1041,9 @@ final class V14CommitFixtureCleanup {
      * separate verified transaction.
      */
     void assertCleanTables() {
+
+        V14CommitRecoverySupport
+                .assertHistoricalContent(jdbc, true);
 
         journal.lines();
 
