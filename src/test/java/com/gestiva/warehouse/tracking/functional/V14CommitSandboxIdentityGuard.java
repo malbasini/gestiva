@@ -139,7 +139,320 @@ final class V14CommitSandboxIdentityGuard {
         expectedUuid();
     }
 
+        private record PhysicalIdentityCertificate(
+            String uuid,
+            Path datadir,
+            Path socket,
+            String sha256) {
+    }
+
+    private static Path strictPhysicalPath(
+            Path supplied) {
+
+        require(
+                supplied != null && supplied.isAbsolute(),
+                "Absolute physical path required"
+        );
+
+        for (Path segment : supplied) {
+
+            String name = segment.toString();
+
+            require(
+                    !".".equals(name)
+                            && !"..".equals(name),
+                    "Ambiguous physical path segment"
+            );
+        }
+
+        require(
+                supplied.equals(supplied.normalize()),
+                "Non-normalized physical path"
+        );
+
+        Path cursor = supplied.getRoot();
+
+        require(
+                cursor != null,
+                "Missing physical path root"
+        );
+
+        for (Path segment : supplied) {
+
+            cursor = cursor.resolve(segment);
+
+            require(
+                    !java.nio.file.Files.isSymbolicLink(cursor),
+                    "Symbolic physical path forbidden"
+            );
+        }
+
+        try {
+
+            Path real = supplied.toRealPath();
+
+            require(
+                    real.equals(supplied),
+                    "Physical path identity mismatch"
+            );
+
+            return real;
+
+        } catch (java.io.IOException ex) {
+
+            throw new IllegalStateException(
+                    "Unable to resolve physical path",
+                    ex
+            );
+        }
+    }
+
+    private static String identityDigest(byte[] bytes) {
+
+        try {
+
+            return java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest
+                            .getInstance("SHA-256")
+                            .digest(bytes)
+            );
+
+        } catch (java.security.NoSuchAlgorithmException ex) {
+
+            throw new IllegalStateException(
+                    "SHA-256 unavailable",
+                    ex
+            );
+        }
+    }
+
+    private static byte[] readPhysicalIdentityBytes(
+            Path file) {
+
+        try {
+
+            var before = java.nio.file.Files.readAttributes(
+                    file,
+                    java.nio.file.attribute.BasicFileAttributes.class,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS
+            );
+
+            require(
+                    before.isRegularFile()
+                            && before.size() > 0
+                            && before.size() <= 16384,
+                    "Invalid physical certificate file"
+            );
+
+            byte[] data;
+
+            try (
+                    var channel =
+                            java.nio.channels.FileChannel.open(
+                                    file,
+                                    java.nio.file.StandardOpenOption.READ,
+                                    java.nio.file.LinkOption.NOFOLLOW_LINKS
+                            )
+            ) {
+
+                var buffer = java.nio.ByteBuffer.allocate(
+                        16385
+                );
+
+                while (
+                        buffer.hasRemaining()
+                                && channel.read(buffer) != -1
+                ) {
+                    // Bounded certificate read.
+                }
+
+                require(
+                        buffer.position() <= 16384,
+                        "Physical certificate exceeds size limit"
+                );
+
+                buffer.flip();
+
+                data = new byte[buffer.remaining()];
+
+                buffer.get(data);
+            }
+
+            var after = java.nio.file.Files.readAttributes(
+                    file,
+                    java.nio.file.attribute.BasicFileAttributes.class,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS
+            );
+
+            require(
+                    before.fileKey() != null
+                            && before.fileKey().equals(after.fileKey())
+                            && before.size() == after.size()
+                            && before.lastModifiedTime().equals(
+                                    after.lastModifiedTime()
+                            )
+                            && data.length == after.size(),
+                    "Physical certificate changed during read"
+            );
+
+            return data;
+
+        } catch (java.io.IOException ex) {
+
+            throw new IllegalStateException(
+                    "Unable to read physical identity certificate",
+                    ex
+            );
+        }
+    }
+
+    private static PhysicalIdentityCertificate
+            physicalIdentityCertificate() {
+
+        String expectedDigest = requiredEnv(
+                "GESTIVA_CMT_PHYSICAL_IDENTITY_SHA256"
+        );
+
+        require(
+                expectedDigest.matches("[a-f0-9]{64}"),
+                "Invalid physical identity SHA-256"
+        );
+
+        Path root = strictPhysicalPath(expectedRoot());
+
+        Path file = strictPhysicalPath(
+                root.resolve("physical-identity.tsv")
+        );
+
+        byte[] bytes = readPhysicalIdentityBytes(file);
+
+        String actualDigest = identityDigest(bytes);
+
+        require(
+                expectedDigest.equals(actualDigest),
+                "Physical identity certificate digest mismatch"
+        );
+
+        String content;
+
+        try {
+
+            content =
+                    java.nio.charset.StandardCharsets.UTF_8
+                            .newDecoder()
+                            .onMalformedInput(
+                                    java.nio.charset.CodingErrorAction.REPORT
+                            )
+                            .onUnmappableCharacter(
+                                    java.nio.charset.CodingErrorAction.REPORT
+                            )
+                            .decode(
+                                    java.nio.ByteBuffer.wrap(bytes)
+                            ).toString();
+
+        } catch (java.nio.charset.CharacterCodingException ex) {
+
+            throw new IllegalStateException(
+                    "Invalid physical certificate UTF-8",
+                    ex
+            );
+        }
+
+        require(
+                content.endsWith("\n")
+                        && !content.contains("\r")
+                        && !content.contains("\u0000"),
+                "Invalid physical certificate record format"
+        );
+
+        String[] lines = content.split("\n", -1);
+
+        require(
+                lines.length == 10
+                        && "CMT-PHYSICAL-IDENTITY-V1".equals(lines[0])
+                        && lines[9].isEmpty(),
+                "Invalid physical certificate cardinality"
+        );
+
+        String[] expectedKeys = {
+                "host",
+                "port",
+                "database",
+                "user",
+                "version",
+                "uuid",
+                "datadir",
+                "socket"
+        };
+
+        java.util.Map<String, String> values =
+                new java.util.LinkedHashMap<>();
+
+        for (int i = 0; i < expectedKeys.length; i++) {
+
+            String[] fields = lines[i + 1].split("\t", -1);
+
+            require(
+                    fields.length == 2
+                            && expectedKeys[i].equals(fields[0])
+                            && !fields[1].isBlank()
+                            && fields[1].equals(fields[1].strip()),
+                    "Invalid physical certificate field: "
+                            + expectedKeys[i]
+            );
+
+            require(
+                    values.put(fields[0], fields[1]) == null,
+                    "Duplicate physical certificate key"
+            );
+        }
+
+        require(
+                HOST.equals(values.get("host"))
+                        && Integer.toString(PORT).equals(
+                                values.get("port")
+                        )
+                        && DATABASE.equals(values.get("database"))
+                        && USER.equals(values.get("user"))
+                        && VERSION.equals(values.get("version")),
+                "Physical certificate environment mismatch"
+        );
+
+        String uuid = configuredUuid();
+
+        require(
+                uuid.equals(values.get("uuid")),
+                "Certified UUID differs from configured UUID"
+        );
+
+        Path datadir = strictPhysicalPath(
+                Path.of(values.get("datadir"))
+        );
+
+        Path socket = strictPhysicalPath(
+                Path.of(values.get("socket"))
+        );
+
+        require(
+                datadir.equals(root.resolve("data"))
+                        && socket.equals(root.resolve("mysql.sock")),
+                "Certified physical paths outside dedicated scope"
+        );
+
+        return new PhysicalIdentityCertificate(
+                uuid,
+                datadir,
+                socket,
+                actualDigest
+        );
+    }
+
     private static String expectedUuid() {
+
+        return physicalIdentityCertificate().uuid();
+    }
+
+    private static String configuredUuid() {
 
         String value =
                 requiredEnv("GESTIVA_CMT_SERVER_UUID");
@@ -171,11 +484,17 @@ final class V14CommitSandboxIdentityGuard {
 
     private static Path expectedRoot() {
 
-        return Path.of(
-                System.getProperty("user.home"),
-                ".gestiva",
-                "mysql-v14-commit"
-        ).toAbsolutePath().normalize();
+        Path home = Path.of(
+                System.getProperty("user.home")
+        );
+
+        require(
+                home.isAbsolute(),
+                "Absolute user home required"
+        );
+
+        return home.resolve(".gestiva")
+                .resolve("mysql-v14-commit");
     }
 
     private static Path realIdentityPath(Object value) {
@@ -184,31 +503,7 @@ final class V14CommitSandboxIdentityGuard {
 
         Path lexical = Path.of(value.toString());
 
-        require(
-                lexical.isAbsolute(),
-                "Server path must be absolute"
-        );
-
-        lexical = lexical.normalize();
-
-        try {
-
-            Path real = lexical.toRealPath();
-
-            require(
-                    real.equals(lexical),
-                    "Symbolic or aliased server path forbidden"
-            );
-
-            return real;
-
-        } catch (IOException ex) {
-
-            throw new IllegalStateException(
-                    "Server identity path cannot be resolved",
-                    ex
-            );
-        }
+        return strictPhysicalPath(lexical);
     }
 
     private static void validatePhysicalPaths(

@@ -41,6 +41,87 @@ final class V14CommitFixtureCleanup {
     private static final Set<String> SCOPE =
             Set.copyOf(DELETE_ORDER);
 
+    private static final Set<String>
+            CERTIFIED_FK_COLUMNS = Set.of(
+            "ai_conversation_log|fk_ai_log_tenant|tenant_id|tenant|id|1",
+            "ai_conversation_log|fk_ai_log_user|user_id|app_user|id|1",
+            "app_user|fk_app_user_tenant|tenant_id|tenant|id|1",
+            "audit_log|fk_audit_tenant|tenant_id|tenant|id|1",
+            "audit_log|fk_audit_user|user_id|app_user|id|1",
+            "company_profile|fk_company_profile_company|company_id|company|id|1",
+            "company_settings|fk_company_settings_company|company_id|company|id|1",
+            "company|fk_company_tenant|tenant_id|tenant|id|1",
+            "credit_note_financial_position|fk_credit_note_position_note|company_id|credit_note|company_id|2",
+            "credit_note_financial_position|fk_credit_note_position_note|credit_note_id|credit_note|id|3",
+            "credit_note_financial_position|fk_credit_note_position_note|tenant_id|credit_note|tenant_id|1",
+            "credit_note_line|fk_credit_note_line_header|company_id|credit_note|company_id|2",
+            "credit_note_line|fk_credit_note_line_header|credit_note_id|credit_note|id|3",
+            "credit_note_line|fk_credit_note_line_header|tenant_id|credit_note|tenant_id|1",
+            "customer_credit_note_compensation|fk_ccn_compensation_due|company_id|payment_due|company_id|2",
+            "customer_credit_note_compensation|fk_ccn_compensation_due|payment_due_id|payment_due|id|3",
+            "customer_credit_note_compensation|fk_ccn_compensation_due|tenant_id|payment_due|tenant_id|1",
+            "customer_credit_note_compensation|fk_ccn_compensation_position|company_id|credit_note_financial_position|company_id|2",
+            "customer_credit_note_compensation|fk_ccn_compensation_position|credit_note_financial_position_id|credit_note_financial_position|id|3",
+            "customer_credit_note_compensation|fk_ccn_compensation_position|tenant_id|credit_note_financial_position|tenant_id|1",
+            "customer|fk_customer_tenant|tenant_id|tenant|id|1",
+            "delivery_note_line_lot|fk_ddt_line_lot_context|item_id|inventory_lot|item_id|2",
+            "delivery_note_line_lot|fk_ddt_line_lot_context|lot_id|inventory_lot|id|3",
+            "delivery_note_line_lot|fk_ddt_line_lot_context|tenant_id|inventory_lot|tenant_id|1",
+            "delivery_note_line_lot|fk_ddt_line_lot_delivery_line|delivery_note_line_id|delivery_note_line|id|1",
+            "delivery_note_line_lot|fk_ddt_line_lot_movement|movement_id|inventory_movement|id|1",
+            "delivery_note_line|FK4fjlrvqba0f3g072eubjtba8j|delivery_note_id|delivery_note|id|1",
+            "document_template|fk_doc_template_tenant|tenant_id|tenant|id|1",
+            "goods_receipt_line_lot|fk_gr_line_lot_context|item_id|inventory_lot|item_id|2",
+            "goods_receipt_line_lot|fk_gr_line_lot_context|lot_id|inventory_lot|id|3",
+            "goods_receipt_line_lot|fk_gr_line_lot_context|tenant_id|inventory_lot|tenant_id|1",
+            "goods_receipt_line_lot|fk_gr_line_lot_movement|movement_id|inventory_movement|id|1",
+            "goods_receipt_line_lot|fk_gr_line_lot_receipt_line|goods_receipt_line_id|goods_receipt_line|id|1",
+            "goods_receipt_line|FKff5scxf5vgristhdleqkhh0p|goods_receipt_id|goods_receipt|id|1",
+            "inventory_layer|fk_inv_layer_lot_context|item_id|inventory_lot|item_id|2",
+            "inventory_layer|fk_inv_layer_lot_context|lot_id|inventory_lot|id|3",
+            "inventory_layer|fk_inv_layer_lot_context|tenant_id|inventory_lot|tenant_id|1",
+            "inventory_location_transfer_allocation|fk_location_transfer_allocation_transfer|transfer_id|inventory_location_transfer|id|1",
+            "inventory_location_transfer|fk_inv_transfer_lot_context|item_id|inventory_lot|item_id|2",
+            "inventory_location_transfer|fk_inv_transfer_lot_context|lot_id|inventory_lot|id|3",
+            "inventory_location_transfer|fk_inv_transfer_lot_context|tenant_id|inventory_lot|tenant_id|1",
+            "inventory_lot|fk_inventory_lot_item|item_id|item|id|1",
+            "inventory_lot|fk_inventory_lot_tenant|tenant_id|tenant|id|1",
+            "inventory_movement|fk_inv_movement_lot_context|item_id|inventory_lot|item_id|2",
+            "inventory_movement|fk_inv_movement_lot_context|lot_id|inventory_lot|id|3",
+            "inventory_movement|fk_inv_movement_lot_context|tenant_id|inventory_lot|tenant_id|1",
+            "inventory_serial|fk_inventory_serial_item|item_id|item|id|1",
+            "inventory_serial|fk_inventory_serial_tenant|tenant_id|tenant|id|1",
+            "item_uom|fk_item_uom_item|item_id|item|id|1",
+            "item_uom|fk_item_uom_tenant|tenant_id|tenant|id|1",
+            "item_uom|fk_item_uom_uom|uom_id|unit_of_measure|id|1",
+            "item|fk_item_base_uom|base_uom_id|unit_of_measure|id|1",
+            "purchase_order|FK4traogu3jriq9u7e8rvm86k7i|supplier_id|supplier|id|1",
+            "quote_line|fk_quote_line_quote|quote_id|quote|id|1",
+            "quote_line|fk_quote_line_tenant|tenant_id|tenant|id|1",
+            "quote|fk_quote_customer|customer_id|customer|id|1",
+            "quote|fk_quote_tenant|tenant_id|tenant|id|1",
+            "sales_order_line|fk_order_line_order|sales_order_id|sales_order|id|1",
+            "sales_order_line|fk_order_line_tenant|tenant_id|tenant|id|1",
+            "sales_order|fk_order_customer|customer_id|customer|id|1",
+            "sales_order|fk_order_quote|quote_id|quote|id|1",
+            "sales_order|fk_order_tenant|tenant_id|tenant|id|1",
+            "supplier_credit_note_compensation|fk_scn_compensation_due|company_id|payment_due|company_id|2",
+            "supplier_credit_note_compensation|fk_scn_compensation_due|payment_due_id|payment_due|id|3",
+            "supplier_credit_note_compensation|fk_scn_compensation_due|tenant_id|payment_due|tenant_id|1",
+            "supplier_credit_note_compensation|fk_scn_compensation_position|company_id|credit_note_financial_position|company_id|2",
+            "supplier_credit_note_compensation|fk_scn_compensation_position|credit_note_financial_position_id|credit_note_financial_position|id|3",
+            "supplier_credit_note_compensation|fk_scn_compensation_position|tenant_id|credit_note_financial_position|tenant_id|1",
+            "unit_of_measure|fk_uom_tenant|tenant_id|tenant|id|1",
+            "user_company_access|fk_uca_company|company_id|company|id|1",
+            "user_company_access|fk_uca_tenant|tenant_id|tenant|id|1",
+            "user_company_access|fk_uca_user|user_id|app_user|id|1",
+            "warehouse_location|fk_location_parent|parent_location_id|warehouse_location|id|1",
+            "warehouse_location|fk_location_tenant|tenant_id|tenant|id|1",
+            "warehouse_location|fk_location_warehouse|warehouse_id|warehouse|id|1",
+            "warehouse|fk_warehouse_company|company_id|company|id|1",
+            "warehouse|fk_warehouse_tenant|tenant_id|tenant|id|1"
+            );
+
     private final JdbcTemplate jdbc;
 
     private final V14CommittedPostingFixtureFactory.Journal
@@ -78,7 +159,8 @@ final class V14CommitFixtureCleanup {
             String constraint,
             String childColumn,
             String parentTable,
-            String parentColumn) {
+            String parentColumn,
+            int ordinalPosition) {
     }
 
     V14CommitFixtureCleanup(
@@ -296,6 +378,14 @@ final class V14CommitFixtureCleanup {
                 "Unexpected master table cardinality"
         );
 
+        V14CommitRecoverySupport
+                .assertMasterOwnership(
+                        jdbc,
+                        journal,
+                        table,
+                        owned
+                );
+
         return owned;
     }
 
@@ -310,6 +400,9 @@ final class V14CommitFixtureCleanup {
         scope.assertWritable();
 
         journal.lines();
+
+        V14CommitRecoverySupport
+                .requireHistoricalBinding(journal);
 
         Map<String, List<Long>> owned =
                 new LinkedHashMap<>();
@@ -707,7 +800,8 @@ final class V14CommitFixtureCleanup {
                        CONSTRAINT_NAME,
                        COLUMN_NAME,
                        REFERENCED_TABLE_NAME,
-                       REFERENCED_COLUMN_NAME
+                       REFERENCED_COLUMN_NAME,
+                       ORDINAL_POSITION
                 FROM information_schema.KEY_COLUMN_USAGE
                 WHERE TABLE_SCHEMA=DATABASE()
                   AND REFERENCED_TABLE_SCHEMA=DATABASE()
@@ -721,7 +815,8 @@ final class V14CommitFixtureCleanup {
                         rs.getString(2),
                         rs.getString(3),
                         rs.getString(4),
-                        rs.getString(5)
+                        rs.getString(5),
+                        rs.getInt(6)
                 )
         );
 
@@ -732,6 +827,29 @@ final class V14CommitFixtureCleanup {
                         .distinct()
                         .count() == 55,
                 "Foreign key inventory mismatch"
+        );
+
+        Set<String> actualColumnIdentities =
+                keys.stream()
+                        .map(key -> String.join(
+                                "|",
+                                key.childTable(),
+                                key.constraint(),
+                                key.childColumn(),
+                                key.parentTable(),
+                                key.parentColumn(),
+                                Integer.toString(
+                                        key.ordinalPosition()
+                                )
+                        ))
+                        .collect(Collectors.toSet());
+
+        require(
+                actualColumnIdentities.size() == keys.size()
+                        && actualColumnIdentities.equals(
+                                CERTIFIED_FK_COLUMNS
+                        ),
+                "Exact foreign key column inventory mismatch"
         );
 
         Map<String, List<ForeignKey>> grouped =
@@ -842,6 +960,12 @@ final class V14CommitFixtureCleanup {
                 "Cleanup plan changed"
         );
 
+        V14CommitRecoverySupport
+                .recordExactCleanupPlan(
+                        journal,
+                        actual
+                );
+
         journal.event(
                 "CLEANUP_INTENT",
                 Integer.toString(actual.totalRows())
@@ -854,6 +978,23 @@ final class V14CommitFixtureCleanup {
             for (Long id : actual.ids().get(table)) {
 
                 scope.assertWritable();
+
+                V14CommitRecoverySupport
+                        .assertExclusiveLease(
+                                journal.file().getParent()
+                        );
+
+                if ("tenant".equals(table)
+                        || "company".equals(table)) {
+
+                    require(
+                            !V14CommitRecoverySupport
+                                    .requireHistoricalBinding(journal)
+                                    .ids(table)
+                                    .contains(id),
+                            "Historical master deletion forbidden"
+                    );
+                }
 
                 int affected = jdbc.update(
                         "DELETE FROM "
@@ -894,6 +1035,14 @@ final class V14CommitFixtureCleanup {
      * separate verified transaction.
      */
     void assertCleanTables() {
+
+        journal.lines();
+
+        V14CommitRecoverySupport
+                .assertHistoricalMastersOnly(
+                        jdbc,
+                        journal
+                );
 
         for (String table :
                 V14CommittedPostingFixtureFactory

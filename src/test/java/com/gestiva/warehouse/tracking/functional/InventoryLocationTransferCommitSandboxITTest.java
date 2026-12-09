@@ -161,6 +161,15 @@ class InventoryLocationTransferCommitSandboxITTest {
 
         assertTrue(prepared.committed());
 
+        assertEquals(1, prepared.beforeCommitCalls());
+
+        assertEquals(1, prepared.afterCommitCalls());
+
+        scenario.journal().event(
+                "PREPARATION_ISOLATION",
+                prepared.isolation()
+        );
+
         scenario.journal().event(
                 "PREPARATION_COMMITTED",
                 Long.toString(prepared.connectionId())
@@ -229,6 +238,23 @@ class InventoryLocationTransferCommitSandboxITTest {
         );
 
         assertTrue(result.committed());
+
+        assertEquals(1, result.beforeCommitCalls());
+
+        assertEquals(1, result.beforeCompletionCalls());
+
+        assertEquals(1, result.afterCommitCalls());
+
+        assertEquals(
+                V14CommitTransactionalTestSupport
+                        .Phase.BEFORE_COMMIT_ENTERED,
+                result.lastPhase()
+        );
+
+        scenario.journal().event(
+                "POSTING_ISOLATION",
+                result.isolation()
+        );
 
         long id = result.value();
 
@@ -1006,29 +1032,20 @@ class InventoryLocationTransferCommitSandboxITTest {
      *
      * Values are read from a new transaction.
      */
-    List<List<Map<String, Object>>> postingSnapshot() {
+    V14CommitJdbcSnapshot.Snapshot postingSnapshot() {
 
-        return tx.execute(
+        var result = tx.execute(
                 READ_ONLY,
-                scope -> {
+                scope -> V14CommitJdbcSnapshot.capture(
+                        scope,
+                        jdbc,
+                        TARGET_TABLES
+                )
+        );
 
-                    List<List<Map<String, Object>>> snapshot =
-                            new ArrayList<>();
+        assertTrue(result.rolledBack());
 
-                    for (String table : TARGET_TABLES) {
-
-                        snapshot.add(
-                                jdbc.queryForList(
-                                        "SELECT * FROM `"
-                                                + table
-                                                + "` ORDER BY id"
-                                )
-                        );
-                    }
-
-                    return snapshot;
-                }
-        ).value();
+        return result.value();
     }
 
     /*
@@ -1053,6 +1070,15 @@ class InventoryLocationTransferCommitSandboxITTest {
         );
 
         assertTrue(deleted.committed());
+
+        assertEquals(1, deleted.beforeCommitCalls());
+
+        assertEquals(1, deleted.afterCommitCalls());
+
+        scenario.journal().event(
+                "CLEANUP_ISOLATION",
+                deleted.isolation()
+        );
 
         assertEquals(
                 plan.totalRows(),

@@ -150,35 +150,27 @@ class InventoryLocationTransferPersistentIsolationSandboxITTest {
      * This supplements, but does not replace, the
      * externally certified seventy-table audit.
      */
-    private List<List<Map<String, Object>>> snapshot() {
+    private V14CommitJdbcSnapshot.Snapshot snapshot() {
 
-        return tx.execute(
+        List<String> tables =
+                new ArrayList<>(TARGET_TABLES);
+
+        tables.add("tenant");
+
+        tables.add("company");
+
+        var result = tx.execute(
                 READ_ONLY,
-                scope -> {
+                scope -> V14CommitJdbcSnapshot.capture(
+                        scope,
+                        jdbc,
+                        tables
+                )
+        );
 
-                    List<List<Map<String, Object>>> result =
-                            new ArrayList<>();
+        assertTrue(result.rolledBack());
 
-                    List<String> tables =
-                            new ArrayList<>(TARGET_TABLES);
-
-                    tables.add("tenant");
-                    tables.add("company");
-
-                    for (String table : tables) {
-
-                        result.add(
-                                jdbc.queryForList(
-                                        "SELECT * FROM `"
-                                                + table
-                                                + "` ORDER BY id"
-                                )
-                        );
-                    }
-
-                    return result;
-                }
-        ).value();
+        return result.value();
     }
 
     private long postAs(
@@ -304,6 +296,25 @@ class InventoryLocationTransferPersistentIsolationSandboxITTest {
         assertTrue(requestReached.get());
 
         assertTrue(rejected.rolledBack());
+
+        assertTrue(
+                rejected.failedDuringApplicationCallback(),
+                "Foreign scope must fail during application callback"
+        );
+
+        assertFalse(rejected.reachedBeforeCommit());
+
+        assertEquals(0, rejected.afterCommitCalls());
+
+        scenario.journal().event(
+                "FOREIGN_REJECTION_PHASE",
+                rejected.lastPhase().name()
+        );
+
+        scenario.journal().event(
+                "FOREIGN_REJECTION_ISOLATION",
+                rejected.isolation()
+        );
 
         BusinessException failure =
                 assertInstanceOf(
@@ -592,6 +603,17 @@ class InventoryLocationTransferPersistentIsolationSandboxITTest {
             assertTrue(aborted.rolledBack());
 
             assertFalse(aborted.committed());
+
+            assertEquals(0, aborted.beforeCommitCalls());
+
+            assertEquals(1, aborted.beforeCompletionCalls());
+
+            assertEquals(0, aborted.afterCommitCalls());
+
+            scenario.journal().event(
+                    "ROLLBACK_ISOLATION",
+                    aborted.isolation()
+            );
 
             scenario.journal().event(
                     "POSTING_ROLLED_BACK",
@@ -1108,6 +1130,40 @@ class InventoryLocationTransferPersistentIsolationSandboxITTest {
 
             assertTrue(
                     normalCallbackExit.get()
+            );
+
+            assertTrue(
+                    rejected.reachedBeforeCommit(),
+                    "Incomplete context must fail after beforeCommit entry"
+            );
+
+            assertFalse(
+                    rejected.failedDuringApplicationCallback()
+            );
+
+            assertEquals(
+                    1,
+                    rejected.beforeCommitCalls()
+            );
+
+            assertEquals(
+                    1,
+                    rejected.beforeCompletionCalls()
+            );
+
+            assertEquals(
+                    0,
+                    rejected.afterCommitCalls()
+            );
+
+            scenario.journal().event(
+                    "INCOMPLETE_COMMIT_REJECTION_PHASE",
+                    rejected.lastPhase().name()
+            );
+
+            scenario.journal().event(
+                    "INCOMPLETE_COMMIT_ISOLATION",
+                    rejected.isolation()
             );
 
             assertEquals(

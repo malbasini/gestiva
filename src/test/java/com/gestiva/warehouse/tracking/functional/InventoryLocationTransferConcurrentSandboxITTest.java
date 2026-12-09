@@ -125,7 +125,9 @@ class InventoryLocationTransferConcurrentSandboxITTest {
 
         INSUFFICIENT_STOCK,
 
-        DISCORDANT_REPLAY
+        DISCORDANT_REPLAY,
+
+        CROSS_WAREHOUSE_KEY_CONFLICT
     }
 
     record RaceResult(
@@ -446,10 +448,49 @@ class InventoryLocationTransferConcurrentSandboxITTest {
             boolean rollbackA,
             ExpectedB expectedB) {
 
-        assertEquals(
-                first.warehouse(),
-                second.warehouse()
-        );
+        boolean crossWarehouse =
+                first.warehouse() != second.warehouse();
+
+        assertEquals(first.tenant(), second.tenant());
+
+        assertEquals(first.company(), second.company());
+
+        if (crossWarehouse) {
+
+            assertEquals(
+                    first.item(),
+                    second.item()
+            );
+
+            assertEquals(
+                    first.lot(),
+                    second.lot()
+            );
+
+            assertEquals(
+                    first.key(),
+                    second.key()
+            );
+
+            assertTrue(
+                    List.of("CMT-21", "CMT-22")
+                            .contains(scenario.journal().scenario())
+            );
+
+            assertEquals(
+                    rollbackA
+                            ? ExpectedB.COMMIT
+                            : ExpectedB.CROSS_WAREHOUSE_KEY_CONFLICT,
+                    expectedB
+            );
+
+        } else {
+
+            assertNotEquals(
+                    ExpectedB.CROSS_WAREHOUSE_KEY_CONFLICT,
+                    expectedB
+            );
+        }
 
         scenario.journal().declareOperation(
                 first.key()
@@ -591,12 +632,20 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                     connectionB.get()
             );
 
-            long observer = observePhysicalWait(
-                    scenario,
-                    connectionA.get(),
-                    connectionB.get(),
-                    first.warehouse()
-            );
+            long observer =
+                    crossWarehouse
+                            ? observeUniqueKeyWait(
+                                    scenario,
+                                    connectionA.get(),
+                                    connectionB.get(),
+                                    first
+                            )
+                            : observePhysicalWait(
+                                    scenario,
+                                    connectionA.get(),
+                                    connectionB.get(),
+                                    first.warehouse()
+                            );
 
             assertFalse(
                     futureA.isDone(),
@@ -627,6 +676,26 @@ class InventoryLocationTransferConcurrentSandboxITTest {
             assertEquals(
                     rollbackA,
                     resultA.rolledBack()
+            );
+
+            assertEquals(
+                    rollbackA ? 0 : 1,
+                    resultA.beforeCommitCalls()
+            );
+
+            assertEquals(
+                    1,
+                    resultA.beforeCompletionCalls()
+            );
+
+            assertEquals(
+                    rollbackA ? 0 : 1,
+                    resultA.afterCommitCalls()
+            );
+
+            scenario.journal().event(
+                    "WORKER_A_ISOLATION",
+                    resultA.isolation()
             );
 
             scenario.journal().event(
@@ -663,6 +732,32 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                                 .Outcome<?>) resultB;
 
                 assertTrue(success.committed());
+
+                assertEquals(
+                        1,
+                        success.beforeCommitCalls()
+                );
+
+                assertEquals(
+                        1,
+                        success.beforeCompletionCalls()
+                );
+
+                assertEquals(
+                        1,
+                        success.afterCommitCalls()
+                );
+
+                assertEquals(
+                        resultA.isolation(),
+                        success.isolation(),
+                        "Unexpected worker isolation difference"
+                );
+
+                scenario.journal().event(
+                        "WORKER_B_ISOLATION",
+                        success.isolation()
+                );
 
                 assertEquals(
                         connectionB.get(),
@@ -705,41 +800,97 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                 assertTrue(rejected.rolledBack());
 
                 assertEquals(
+                        0,
+                        rejected.afterCommitCalls()
+                );
+
+                assertEquals(
+                        resultA.isolation(),
+                        rejected.isolation(),
+                        "Unexpected rejected worker isolation difference"
+                );
+
+                scenario.journal().event(
+                        "WORKER_B_ISOLATION",
+                        rejected.isolation()
+                );
+
+                scenario.journal().event(
+                        "WORKER_B_FAILURE_PHASE",
+                        rejected.lastPhase().name()
+                );
+
+                assertEquals(
                         connectionB.get(),
                         rejected.connectionId()
                 );
 
                 failure = rejected.failure();
 
-                assertInstanceOf(
-                        BusinessException.class,
-                        failure
-                );
+                if (expectedB
+                        == ExpectedB.CROSS_WAREHOUSE_KEY_CONFLICT) {
 
-                String message =
-                        Objects.requireNonNull(
-                                failure.getMessage()
-                        ).toLowerCase(Locale.ROOT);
+                    String classification =
+                            classifyCrossWarehouseRejection(
+                                    failure
+                            );
 
-                if (
-                        expectedB
-                                == ExpectedB.INSUFFICIENT_STOCK) {
+                    scenario.journal().event(
+                            "CROSS_WAREHOUSE_REJECTION_CLASS",
+                            classification
+                    );
+
+                    assertEquals(
+                            "APPLICATION_DISCORDANT_REPLAY",
+                            classification,
+                            "SQL integrity may be preserved, but "
+                                    + "application-level conflict handling "
+                                    + "requires technical review"
+                    );
 
                     assertTrue(
-                            message.contains("insufficiente"),
-                            "Wrong insufficient-stock reason: "
-                                    + message
+                            rejected.failedDuringApplicationCallback(),
+                            "Application conflict must occur in callback"
                     );
 
                 } else {
 
                     assertTrue(
-                            message.contains(
-                                    "parametri differenti"
-                            ),
-                            "Wrong replay rejection reason: "
-                                    + message
+                            rejected.failedDuringApplicationCallback(),
+                            "Expected application rejection phase"
                     );
+
+                    assertFalse(
+                            rejected.reachedBeforeCommit()
+                    );
+
+                    assertInstanceOf(
+                            BusinessException.class,
+                            failure
+                    );
+
+                    String message =
+                            Objects.requireNonNull(
+                                    failure.getMessage()
+                            ).toLowerCase(Locale.ROOT);
+
+                    if (expectedB
+                            == ExpectedB.INSUFFICIENT_STOCK) {
+
+                        assertTrue(
+                                message.contains("insufficiente"),
+                                "Wrong insufficient-stock reason: "
+                                        + message
+                        );
+
+                    } else {
+
+                        assertTrue(
+                                message.contains("parametri differenti"),
+                                "Wrong replay rejection reason: "
+                                        + message
+                        );
+                    }
                 }
 
                 scenario.journal().event(
@@ -1963,4 +2114,489 @@ class InventoryLocationTransferConcurrentSandboxITTest {
             );
         });
     }
+
+
+    /**
+     * Observe the physical unique-index dependency
+     * for the exact tenant/company/operation key.
+     *
+     * A warehouse PRIMARY lock does not satisfy this
+     * observer. Both worker connection identities
+     * must match the actual InnoDB lock dependency.
+     */
+    private long observeUniqueKeyWait(
+            Scenario scenario,
+            long connectionA,
+            long connectionB,
+            Context context) {
+
+        assertDistinct(connectionA, connectionB);
+
+        var observed = tx.execute(
+                READ_ONLY,
+                scope -> {
+
+                    long observer =
+                            scope.connectionId();
+
+                    assertDistinct(observer, connectionA);
+
+                    assertDistinct(observer, connectionB);
+
+                    long deadline =
+                            System.nanoTime()
+                                    + TimeUnit.SECONDS.toNanos(8);
+
+                    while (System.nanoTime() < deadline) {
+
+                        List<Map<String, Object>> waits =
+                                jdbc.queryForList("""
+                                    SELECT rl.LOCK_DATA AS requested_data,
+                                           bl.LOCK_DATA AS blocking_data,
+                                           rl.LOCK_MODE AS requested_mode,
+                                           bl.LOCK_MODE AS blocking_mode
+                                    FROM performance_schema.data_lock_waits w
+                                    JOIN performance_schema.threads r
+                                      ON r.THREAD_ID=w.REQUESTING_THREAD_ID
+                                    JOIN performance_schema.threads b
+                                      ON b.THREAD_ID=w.BLOCKING_THREAD_ID
+                                    JOIN performance_schema.data_locks rl
+                                      ON rl.ENGINE=w.ENGINE
+                                     AND rl.ENGINE_LOCK_ID=
+                                         w.REQUESTING_ENGINE_LOCK_ID
+                                    JOIN performance_schema.data_locks bl
+                                      ON bl.ENGINE=w.ENGINE
+                                     AND bl.ENGINE_LOCK_ID=
+                                         w.BLOCKING_ENGINE_LOCK_ID
+                                    WHERE r.PROCESSLIST_ID=?
+                                      AND b.PROCESSLIST_ID=?
+                                      AND rl.OBJECT_SCHEMA=DATABASE()
+                                      AND bl.OBJECT_SCHEMA=DATABASE()
+                                      AND rl.OBJECT_NAME=
+                                          'inventory_location_transfer'
+                                      AND bl.OBJECT_NAME=
+                                          'inventory_location_transfer'
+                                      AND rl.INDEX_NAME=
+                                          'uk_location_transfer_operation'
+                                      AND bl.INDEX_NAME=
+                                          'uk_location_transfer_operation'
+                                      AND rl.LOCK_TYPE='RECORD'
+                                      AND bl.LOCK_TYPE='RECORD'
+                                      AND rl.LOCK_STATUS='WAITING'
+                                      AND bl.LOCK_STATUS='GRANTED'
+                                    """,
+                                    connectionB,
+                                    connectionA
+                                );
+
+                        for (Map<String, Object> wait : waits) {
+
+                            String requested = Objects.toString(
+                                    wait.get("requested_data"),
+                                    ""
+                            );
+
+                            String blocking = Objects.toString(
+                                    wait.get("blocking_data"),
+                                    ""
+                            );
+
+                            if (!matchesOperationLockData(
+                                    requested,
+                                    context
+                            ) || !matchesOperationLockData(
+                                    blocking,
+                                    context
+                            )) {
+
+                                continue;
+                            }
+
+                            scenario.journal().event(
+                                    "PHYSICAL_UNIQUE_KEY_WAIT_OBSERVED",
+                                    connectionB + "->"
+                                            + connectionA
+                                            + ":observer:"
+                                            + observer
+                            );
+
+                            scenario.journal().event(
+                                    "UNIQUE_KEY_REQUESTED_LOCK_DATA",
+                                    requested
+                            );
+
+                            scenario.journal().event(
+                                    "UNIQUE_KEY_BLOCKING_LOCK_DATA",
+                                    blocking
+                            );
+
+                            scenario.journal().event(
+                                    "UNIQUE_KEY_REQUESTED_LOCK_MODE",
+                                    Objects.toString(
+                                            wait.get("requested_mode")
+                                    )
+                            );
+
+                            scenario.journal().event(
+                                    "UNIQUE_KEY_BLOCKING_LOCK_MODE",
+                                    Objects.toString(
+                                            wait.get("blocking_mode")
+                                    )
+                            );
+
+                            return observer;
+                        }
+
+                        if (Thread.currentThread().isInterrupted()) {
+
+                            throw new IllegalStateException(
+                                    "Unique-key observer interrupted"
+                            );
+                        }
+
+                        LockSupport.parkNanos(
+                                TimeUnit.MILLISECONDS.toNanos(25)
+                        );
+                    }
+
+                    throw new AssertionError(
+                            "No matching physical unique-index "
+                                    + "lock wait was observed"
+                    );
+                }
+        );
+
+        assertTrue(observed.rolledBack());
+
+        assertEquals(0, observed.beforeCommitCalls());
+
+        assertEquals(0, observed.afterCommitCalls());
+
+        scenario.journal().event(
+                "UNIQUE_KEY_OBSERVER_ISOLATION",
+                observed.isolation()
+        );
+
+        return observed.value();
+    }
+
+    /**
+     * InnoDB secondary-index LOCK_DATA normally
+     * includes indexed columns and the primary key.
+     *
+     * The exact runtime representation must be
+     * verified during dedicated physical preflight.
+     */
+    private static boolean matchesOperationLockData(
+            String data,
+            Context context) {
+
+        String prefix =
+                context.tenant()
+                        + "\\s*,\\s*"
+                        + context.company()
+                        + "\\s*,\\s*'?"
+                        + java.util.regex.Pattern.quote(
+                                context.key()
+                        )
+                        + "'?";
+
+        return data.matches(
+                "^\\s*" + prefix
+                        + "(?:\\s*,\\s*[0-9]+)?\\s*$"
+        );
+    }
+
+    private static String classifyCrossWarehouseRejection(
+            RuntimeException failure) {
+
+        if (failure instanceof BusinessException) {
+
+            String message =
+                    Objects.toString(
+                            failure.getMessage(),
+                            ""
+                    ).toLowerCase(Locale.ROOT);
+
+            if (message.contains("parametri differenti")) {
+
+                return "APPLICATION_DISCORDANT_REPLAY";
+            }
+        }
+
+        var visited = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<Throwable, Boolean>()
+        );
+
+        Throwable cause = failure;
+
+        while (cause != null && visited.add(cause)) {
+
+            if (cause instanceof java.sql.SQLException sql) {
+
+                String message =
+                        Objects.toString(
+                                sql.getMessage(),
+                                ""
+                        ).toLowerCase(Locale.ROOT);
+
+                if (sql.getErrorCode() == 1062
+                        && "23000".equals(sql.getSQLState())
+                        && message.contains(
+                                "uk_location_transfer_operation"
+                        )) {
+
+                    return "SQL_UNIQUE_CONSTRAINT_1062";
+                }
+
+                if (sql.getErrorCode() == 1213) {
+
+                    return "UNEXPECTED_DEADLOCK_1213";
+                }
+
+                if (sql.getErrorCode() == 1205) {
+
+                    return "UNEXPECTED_LOCK_TIMEOUT_1205";
+                }
+            }
+
+            cause = cause.getCause();
+        }
+
+        return "UNEXPECTED_FAILURE";
+    }
+
+    private CrossWarehouseDataset prepareCrossWarehouse(
+            Scenario scenario) {
+
+        var prepared = tx.execute(
+                COMMIT_EXPECTED,
+                scope -> {
+
+                    scenario.factory()
+                            .assertCleanStart(scope);
+
+                    return scenario.factory()
+                            .crossWarehouseStock(scope);
+                }
+        );
+
+        assertTrue(prepared.committed());
+
+        assertEquals(1, prepared.beforeCommitCalls());
+
+        assertEquals(1, prepared.afterCommitCalls());
+
+        scenario.journal().event(
+                "CROSS_WAREHOUSE_PREPARATION_COMMITTED",
+                Long.toString(prepared.connectionId())
+        );
+
+        scenario.journal().event(
+                "CROSS_WAREHOUSE_PREPARATION_ISOLATION",
+                prepared.isolation()
+        );
+
+        CrossWarehouseDataset dataset =
+                prepared.value();
+
+        Context a = dataset.first().context();
+
+        Context b = dataset.second().context();
+
+        assertNotEquals(a.warehouse(), b.warehouse());
+
+        assertNotEquals(a.source(), b.source());
+
+        assertNotEquals(a.target(), b.target());
+
+        assertEquals(a.tenant(), b.tenant());
+
+        assertEquals(a.company(), b.company());
+
+        assertEquals(a.item(), b.item());
+
+        assertNotNull(a.lot());
+
+        assertEquals(a.lot(), b.lot());
+
+        assertEquals(a.key(), b.key());
+
+        verifyConcurrentState(
+                List.of(dataset.first(), dataset.second()),
+                List.of()
+        );
+
+        return dataset;
+    }
+
+    private void verifySingleCrossWarehouseWinner(
+            CrossWarehouseDataset dataset,
+            Dataset winner,
+            long winnerId) {
+
+        verifyConcurrentState(
+                List.of(dataset.first(), dataset.second()),
+                List.of(
+                        posting(
+                                winner,
+                                winnerId,
+                                "7",
+                                "7"
+                        )
+                )
+        );
+
+        Context c = winner.context();
+
+        tx.execute(
+                READ_ONLY,
+                scope -> {
+
+                    assertEquals(
+                            1L,
+                            support.count("""
+                                    SELECT COUNT(*)
+                                    FROM inventory_location_transfer
+                                    WHERE tenant_id=?
+                                      AND company_id=?
+                                      AND operation_key=?
+                                      AND status='POSTED'
+                                    """,
+                                    c.tenant(),
+                                    c.company(),
+                                    c.key()
+                            )
+                    );
+
+                    assertEquals(
+                            1L,
+                            support.count("""
+                                    SELECT COUNT(*)
+                                    FROM inventory_location_transfer
+                                    WHERE id=?
+                                      AND warehouse_id=?
+                                      AND operation_key=?
+                                    """,
+                                    winnerId,
+                                    c.warehouse(),
+                                    c.key()
+                            )
+                    );
+
+                    return null;
+                }
+        );
+    }
+
+    @Test
+    void CMT_21_crossWarehouseIdenticalKeyConflict() {
+
+        support.scenario("CMT-21", scenario -> {
+
+            CrossWarehouseDataset dataset =
+                    prepareCrossWarehouse(scenario);
+
+            Dataset first = dataset.first();
+
+            Dataset second = dataset.second();
+
+            var result = race(
+                    scenario,
+                    first.context(),
+                    "7",
+                    second.context(),
+                    "7",
+                    false,
+                    ExpectedB.CROSS_WAREHOUSE_KEY_CONFLICT
+            );
+
+            assertTrue(result.firstCommitted());
+
+            assertFalse(result.secondCommitted());
+
+            assertNull(result.secondId());
+
+            assertNotNull(result.secondFailure());
+
+            verifySingleCrossWarehouseWinner(
+                    dataset,
+                    first,
+                    result.firstId()
+            );
+
+            scenario.journal().event(
+                    "CROSS_WAREHOUSE_SINGLE_WINNER",
+                    "A_COMMITTED_B_REJECTED"
+            );
+        });
+    }
+
+    @Test
+    void CMT_22_crossWarehouseRollbackThenCommit() {
+
+        support.scenario("CMT-22", scenario -> {
+
+            CrossWarehouseDataset dataset =
+                    prepareCrossWarehouse(scenario);
+
+            Dataset first = dataset.first();
+
+            Dataset second = dataset.second();
+
+            var result = race(
+                    scenario,
+                    first.context(),
+                    "7",
+                    second.context(),
+                    "7",
+                    true,
+                    ExpectedB.COMMIT
+            );
+
+            assertFalse(result.firstCommitted());
+
+            assertTrue(result.secondCommitted());
+
+            assertNotNull(result.secondId());
+
+            assertNull(result.secondFailure());
+
+            assertNotEquals(
+                    result.firstId(),
+                    result.secondId().longValue()
+            );
+
+            verifySingleCrossWarehouseWinner(
+                    dataset,
+                    second,
+                    result.secondId()
+            );
+
+            tx.execute(
+                    READ_ONLY,
+                    scope -> {
+
+                        assertEquals(
+                                0L,
+                                support.count("""
+                                        SELECT COUNT(*)
+                                        FROM inventory_location_transfer
+                                        WHERE id=?
+                                        """,
+                                        result.firstId()
+                                )
+                        );
+
+                        return null;
+                    }
+            );
+
+            scenario.journal().event(
+                    "CROSS_WAREHOUSE_SINGLE_WINNER",
+                    "A_ROLLED_BACK_B_COMMITTED"
+            );
+        });
+    }
+
 }

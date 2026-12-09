@@ -114,7 +114,7 @@ final class V14CommittedPostingFixtureFactory {
             this.serverUuid = serverUuid;
         }
 
-        static Journal create(
+        static synchronized Journal create(
                 Path directory,
                 String scenario) {
 
@@ -124,7 +124,7 @@ final class V14CommittedPostingFixtureFactory {
             require(
                     scenario != null
                             && scenario.matches(
-                                    "CMT-(0[1-9]|1[0-9]|20)"
+                                    "CMT-(0[1-9]|1[0-9]|2[0-2])"
                             ),
                     "Invalid CMT scenario"
             );
@@ -136,6 +136,19 @@ final class V14CommittedPostingFixtureFactory {
                     ),
                     "Missing dedicated journal directory"
             );
+
+            V14CommitRecoverySupport
+                    .assertNormalExecutionMode();
+
+            directory =
+                    V14CommitRecoverySupport
+                            .validateDirectory(directory);
+
+            V14CommitRecoverySupport
+                    .acquireExclusiveLease(directory);
+
+            V14CommitRecoverySupport
+                    .assertNoUnresolvedJournals(directory);
 
             String marker =
                     "CMT-" + UUID.randomUUID()
@@ -161,7 +174,9 @@ final class V14CommittedPostingFixtureFactory {
                     "INTENT\t"
                             + marker + "\t"
                             + scenario + "\t"
-                            + uuid + "\t33309\n";
+                            + uuid + "\t33309\t"
+                            + V14CommitRecoverySupport.FORMAT
+                            + "\n";
 
             journal.write(intent, true);
 
@@ -182,6 +197,53 @@ final class V14CommittedPostingFixtureFactory {
                         ex
                 );
             }
+
+            return journal;
+        }
+
+        static Journal reopen(Path file) {
+
+            V14CommitSandboxIdentityGuard
+                    .assertExecutionAuthorized();
+
+            Path absolute = file
+                    .toAbsolutePath()
+                    .normalize();
+
+            Path directory =
+                    V14CommitRecoverySupport
+                            .validateDirectory(
+                                    absolute.getParent()
+                            );
+
+            V14CommitRecoverySupport
+                    .acquireExclusiveLease(directory);
+
+            var verified =
+                    V14CommitRecoverySupport
+                            .readVerified(absolute);
+
+            String[] fields = verified.records()
+                    .getFirst()
+                    .split("\\t", -1);
+
+            require(
+                    absolute.getFileName().toString()
+                            .equals(
+                                    fields[1]
+                                            + ".journal.tsv"
+                            ),
+                    "Reopened journal marker mismatch"
+            );
+
+            Journal journal = new Journal(
+                    absolute,
+                    fields[1],
+                    fields[2],
+                    fields[3]
+            );
+
+            journal.lines();
 
             return journal;
         }
@@ -294,47 +356,75 @@ final class V14CommittedPostingFixtureFactory {
 
         synchronized List<String> lines() {
 
-            try {
+            var verified =
+                    V14CommitRecoverySupport
+                            .readVerified(file);
 
-                require(
-                        Files.isRegularFile(
-                                file,
-                                LinkOption.NOFOLLOW_LINKS
-                        ),
-                        "Missing fixture journal"
-                );
+            List<String> lines =
+                    verified.records();
 
-                List<String> lines =
-                        Files.readAllLines(
-                                file,
-                                StandardCharsets.UTF_8
-                        );
+            require(
+                    lines.getFirst().equals(
+                            "INTENT\t"
+                                    + marker + "\t"
+                                    + scenario + "\t"
+                                    + serverUuid
+                                    + "\t33309\t"
+                                    + V14CommitRecoverySupport.FORMAT
+                    ),
+                    "Journal intent mismatch"
+            );
 
-                require(
-                        !lines.isEmpty()
-                                && lines.getFirst().equals(
-                                        "INTENT\t"
-                                                + marker + "\t"
-                                                + scenario + "\t"
-                                                + serverUuid
-                                                + "\t33309"
-                                ),
-                        "Journal intent mismatch"
-                );
-
-                return List.copyOf(lines);
-
-            } catch (IOException ex) {
-
-                throw new IllegalStateException(
-                        "Journal read failed", ex
-                );
-            }
+            return lines;
         }
 
         private void write(
                 String value,
                 boolean create) {
+
+            V14CommitRecoverySupport
+                    .assertExclusiveLease(
+                            file.getParent()
+                    );
+
+            require(
+                    value.endsWith("\n"),
+                    "Journal record terminator missing"
+            );
+
+            String payload = value.substring(
+                    0,
+                    value.length() - 1
+            );
+
+            String encoded;
+
+            if (create) {
+
+                encoded =
+                        V14CommitRecoverySupport
+                                .firstRecord(payload);
+
+            } else {
+
+                var verified =
+                        V14CommitRecoverySupport
+                                .readVerified(file);
+
+                require(
+                        !verified.independentlyVerified(),
+                        "Closed journal cannot be modified"
+                );
+
+                encoded =
+                        V14CommitRecoverySupport
+                                .encodeRecord(
+                                        verified.records().size()
+                                                + 1L,
+                                        verified.lastDigest(),
+                                        payload
+                                );
+            }
 
             try (FileChannel channel =
                          create
@@ -351,7 +441,7 @@ final class V14CommittedPostingFixtureFactory {
                          )) {
 
                 ByteBuffer buffer =
-                        StandardCharsets.UTF_8.encode(value);
+                        StandardCharsets.UTF_8.encode(encoded);
 
                 while (buffer.hasRemaining()) {
 
@@ -438,6 +528,14 @@ final class V14CommittedPostingFixtureFactory {
 
         journal.lines();
 
+        V14CommitRecoverySupport
+                .requireHistoricalBinding(journal);
+
+        V14CommitRecoverySupport
+                .assertExclusiveLease(
+                        journal.file().getParent()
+                );
+
         require(
                 jdbc.update(sql, args) == 1,
                 "Fixture insert affected unexpected rows"
@@ -468,6 +566,15 @@ final class V14CommittedPostingFixtureFactory {
         scope.assertWritable();
 
         journal.lines();
+
+        V14CommitRecoverySupport
+                .bindHistoricalMasters(journal);
+
+        V14CommitRecoverySupport
+                .assertHistoricalMastersOnly(
+                        jdbc,
+                        journal
+                );
 
         require(
                 count("SELECT COUNT(*) FROM tenant") == 1,
@@ -734,12 +841,13 @@ final class V14CommittedPostingFixtureFactory {
                         WHERE id=?
                           AND tenant_id=?
                           AND company_id=?
-                          AND code=?
+                          AND code IN (?,?)
                         """,
                         context.warehouse(),
                         TENANT,
                         COMPANY,
-                        journal.code("WH1")
+                        journal.code("WH1"),
+                        journal.code("WH2")
                 ) == 1,
                 "Receipt warehouse is not owned"
         );
@@ -751,16 +859,35 @@ final class V14CommittedPostingFixtureFactory {
                             SELECT COUNT(*)
                             FROM warehouse_location
                             WHERE id=? AND tenant_id=?
-                              AND warehouse_id=? AND code=?
+                              AND warehouse_id=?
+                              AND code IN (?,?)
                             """,
                             context.source(),
                             TENANT,
                             context.warehouse(),
-                            journal.code("SRC")
+                            journal.code("SRC"),
+                            journal.code("SRC2")
                     ) == 1,
                     "Receipt source is not owned"
             );
         }
+
+        require(
+                count("""
+                        SELECT COUNT(*)
+                        FROM warehouse_location
+                        WHERE id=? AND tenant_id=?
+                          AND warehouse_id=?
+                          AND code IN (?,?)
+                        """,
+                        context.target(),
+                        TENANT,
+                        context.warehouse(),
+                        journal.code("DST"),
+                        journal.code("DST2")
+                ) == 1,
+                "Receipt target is not owned"
+        );
 
         if (context.lot() != null) {
 
@@ -1019,4 +1146,115 @@ final class V14CommittedPostingFixtureFactory {
                 tenant, code, code
         );
     }
+
+
+    record CrossWarehouseDataset(
+            Dataset first,
+            Dataset second) {
+
+        CrossWarehouseDataset {
+
+            require(
+                    first.context().warehouse()
+                            != second.context().warehouse(),
+                    "Distinct fixture warehouses required"
+            );
+
+            require(
+                    first.context().item()
+                            == second.context().item()
+                            && Objects.equals(
+                                    first.context().lot(),
+                                    second.context().lot()
+                            )
+                            && first.context().key().equals(
+                                    second.context().key()
+                            ),
+                    "Cross-warehouse fixture context mismatch"
+            );
+        }
+    }
+
+    CrossWarehouseDataset crossWarehouseStock(
+            V14CommitTransactionalTestSupport.Scope scope) {
+
+        scope.assertWritable();
+
+        require(
+                List.of("CMT-21", "CMT-22")
+                        .contains(journal.scenario()),
+                "Cross-warehouse fixture requires dedicated scenario"
+        );
+
+        Dataset first = stock(
+                scope,
+                "LOT",
+                false,
+                "10"
+        );
+
+        Context initial = first.context();
+
+        long warehouse = createWarehouse(
+                scope,
+                initial.tenant(),
+                initial.company(),
+                "WH2"
+        );
+
+        long source = createLocation(
+                scope,
+                initial.tenant(),
+                warehouse,
+                "SRC2"
+        );
+
+        long target = createLocation(
+                scope,
+                initial.tenant(),
+                warehouse,
+                "DST2"
+        );
+
+        Context secondContext = new Context(
+                initial.tenant(),
+                initial.company(),
+                warehouse,
+                initial.item(),
+                initial.lot(),
+                source,
+                target,
+                initial.key()
+        );
+
+        journal.declareOperation(
+                secondContext.key()
+        );
+
+        Source secondSource = receipt(
+                scope,
+                secondContext,
+                OLD,
+                "10",
+                "5.2000"
+        );
+
+        scope.flushAndClear();
+
+        Dataset second = new Dataset(
+                secondContext,
+                List.of(secondSource)
+        );
+
+        journal.event(
+                "CROSS_WAREHOUSE_CONTEXTS",
+                initial.warehouse() + ":" + warehouse
+        );
+
+        return new CrossWarehouseDataset(
+                first,
+                second
+        );
+    }
+
 }
