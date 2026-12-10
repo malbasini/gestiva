@@ -109,6 +109,8 @@
                     <li class="nav-item dropdown" th:if="${tenantSubscriptionActive and (tenantSubscriptionPlan == 'PROFESSIONAL' || tenantSubscriptionPlan == 'STARTER')}"
                         sec:authorize="hasAnyRole('ADMIN','WAREHOUSE','ACCOUNTING')"
                         th:classappend="${activeMenu == 'items'
+                 or activeMenu == 'warehouses'
+                 or activeMenu == 'locations'
                  or activeMenu == 'stockMovements'
                  or activeMenu == 'inventoryTransfers'
                  or activeMenu == 'inventoryAdjustments'
@@ -130,6 +132,10 @@
                                 <a class="dropdown-item" th:href="@{/items}">Articoli</a>
                             </li>
 
+                            <li th:if="${tenantSubscriptionActive and (tenantSubscriptionPlan == 'PROFESSIONAL' || tenantSubscriptionPlan == 'STARTER')}"
+                                sec:authorize="hasAnyRole('ADMIN','WAREHOUSE')">
+                                <a class="dropdown-item" th:href="@{/warehouse/warehouses}">Magazzini</a>
+                            </li>
                             <li th:if="${tenantSubscriptionActive and (tenantSubscriptionPlan == 'PROFESSIONAL' || tenantSubscriptionPlan == 'STARTER')}"
                                 sec:authorize="hasAnyRole('ADMIN','WAREHOUSE')">
                                 <a class="dropdown-item" th:href="@{/warehouse/locations}">Ubicazioni</a>

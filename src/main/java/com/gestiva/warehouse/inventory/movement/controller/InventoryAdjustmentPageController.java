@@ -5,7 +5,10 @@ import com.gestiva.security.company.context.CompanyContext;
 import com.gestiva.security.usercontext.TenantContext;
 import com.gestiva.warehouse.inventory.movement.service.InventoryAdjustmentService;
 import com.gestiva.warehouse.inventory.movement.web.InventoryAdjustmentForm;
-import com.gestiva.warehouse.item.web.ItemWebService;
+import com.gestiva.security.tenant.repository.TenantRepository;
+import com.gestiva.warehouse.item.entity.Item;
+import com.gestiva.warehouse.item.entity.InventoryTrackingType;
+import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.location.service.WarehouseService;
 import com.gestiva.warehouse.location.service.WarehouseLocationService;
 import jakarta.validation.Valid;
@@ -24,7 +27,8 @@ import java.time.LocalDate;
 public class InventoryAdjustmentPageController {
 
     private final InventoryAdjustmentService inventoryAdjustmentService;
-    private final ItemWebService itemWebService;
+    private final ItemRepository itemRepository;
+    private final TenantRepository tenantRepository;
     private final TenantContext tenantContext;
     private final CompanyContext companyContext;
     private final WarehouseService warehouseService;
@@ -32,14 +36,16 @@ public class InventoryAdjustmentPageController {
 
     public InventoryAdjustmentPageController(
             InventoryAdjustmentService inventoryAdjustmentService,
-            ItemWebService itemWebService,
+            ItemRepository itemRepository,
+            TenantRepository tenantRepository,
             TenantContext tenantContext,
             CompanyContext companyContext,
             WarehouseService warehouseService,
             WarehouseLocationService warehouseLocationService) {
 
         this.inventoryAdjustmentService = inventoryAdjustmentService;
-        this.itemWebService = itemWebService;
+        this.itemRepository = itemRepository;
+        this.tenantRepository = tenantRepository;
         this.tenantContext = tenantContext;
         this.companyContext = companyContext;
         this.warehouseService = warehouseService;
@@ -92,6 +98,9 @@ public class InventoryAdjustmentPageController {
             return "warehouse/inventory/inventory-adjustment-form";
         }
         try {
+            if (inventoryAdjustmentForm.getLotId() != null && !canAdjustLots(tenantId)) {
+                throw new BusinessException("Le rettifiche con lotto sono riservate al piano Professional attivo.");
+            }
             Long movementId = inventoryAdjustmentService.registerAdjustment(
                     tenantId,
                     inventoryAdjustmentForm
@@ -116,8 +125,13 @@ public class InventoryAdjustmentPageController {
 
         model.addAttribute(
                 "itemOptions",
-                itemWebService.findStockManagedOptions(tenantId)
+                itemRepository.findByTenantIdAndActiveTrueOrderByCodeAsc(tenantId).stream()
+                        .filter(Item::isTrackStock)
+                        .map(item -> new ItemOption(item.getId(), item.getCode() + " - " + item.getName(),
+                                item.getTrackingType() == InventoryTrackingType.LOT))
+                        .toList()
         );
+        model.addAttribute("canAdjustLots", canAdjustLots(tenantId));
         // Magazzini attivi autorizzati per la società corrente.
         var warehouses = warehouseService.findActive(
                 tenantId, companyId
@@ -145,6 +159,16 @@ public class InventoryAdjustmentPageController {
 
         model.addAttribute("locationOptions", locationOptions);
         model.addAttribute("activeMenu", "items");
+    }
+
+    private boolean canAdjustLots(Long tenantId) {
+        return tenantId != null && tenantRepository.findById(tenantId)
+                .map(tenant -> tenant.isSubscriptionActive()
+                        && "PROFESSIONAL".equalsIgnoreCase(tenant.getSubscriptionPlan()))
+                .orElse(false);
+    }
+
+    public record ItemOption(Long id, String label, boolean trackedByLot) {
     }
 
     public record LocationOption(

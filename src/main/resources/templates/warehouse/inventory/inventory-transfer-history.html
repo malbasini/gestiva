@@ -42,6 +42,7 @@
                             <th>Data</th>
                             <th>Magazzino</th>
                             <th>Articolo</th>
+                            <th>Lotto</th>
                             <th>Origine</th>
                             <th>Destinazione</th>
                             <th class="text-right">Quantità</th>
@@ -51,7 +52,7 @@
                         </thead>
                         <tbody>
                         <tr th:if="${#lists.isEmpty(rows)}">
-                            <td colspan="9" class="muted">
+                            <td colspan="10" class="muted">
                                 Nessun trasferimento registrato.
                             </td>
                         </tr>
@@ -66,6 +67,7 @@
                             </td>
                             <td th:text="${r.warehouseCode}">MAG-TEST-001</td>
                             <td th:text="${r.itemCode}">TEST-ART-001</td>
+                            <td th:text="${r.lotCode ?: '—'}"></td>
                             <td th:text="${r.sourceCode}">U1-TEST-A01</td>
                             <td th:text="${r.targetCode}">U1-TEST-A01-01</td>
                             <td class="text-right"

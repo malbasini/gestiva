@@ -123,6 +123,9 @@
               <i class="bi bi-geo-alt"></i>
               <span>Ubicazioni e disponibilità</span>
             </a>
+            <a class="btn btn-outline-primary" th:if="${canManageLots}"
+               th:href="@{/items/{id}/lots(id=${item.id})}">Lotti</a>
+
             <a class="btn btn-outline-success" th:href="@{/items/{id}/inventory(id=${item.id})}">
               <i class="bi bi-box-seam"></i>
               <span>Scheda magazzino</span>
@@ -148,8 +151,8 @@
             <div class="value" th:text="${item.unitOfMeasure}">pz</div>
           </div>
           <div class="info-box">
-            <div class="label">Stock</div>
-            <div class="value" th:text="${item.trackStock ? 'Gestito' : 'Non gestito'}">Gestito</div>
+            <div class="label">Tracciabilità</div>
+            <div class="value" th:text="${item.trackingLabel}">Nessuna</div>
           </div>
         </div>
 

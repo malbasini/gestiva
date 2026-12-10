@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Modifica unità di misura - Gestiva V2</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <section class="card">
+                <div th:replace="~{fragments/layout :: flashMessages}"></div>
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Modifica unità di misura</h1>
+                        <p th:text="${uom.code + ' · ' + uom.dimension + ' · Decimali: ' + uom.decimalPlaces}"></p>
+                    </div>
+                    <div class="page-header-right">
+                        <a class="btn btn-outline-secondary" th:href="@{/warehouse/uoms}">
+                            <i class="bi bi-arrow-left" aria-hidden="true"></i> Torna alla lista
+                        </a>
+                    </div>
+                </div>
+
+                <form method="post" th:action="@{/warehouse/uoms/{id}/edit(id=${uom.id})}" th:object="${uomEditForm}">
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="name">Descrizione</label>
+                            <input id="name" th:field="*{name}" maxlength="100" required/>
+                            <div class="field-error" th:errors="*{name}"></div>
+                        </div>
+                        <div class="form-field">
+                            <label for="symbol">Simbolo</label>
+                            <input id="symbol" th:field="*{symbol}" maxlength="20" required/>
+                            <div class="field-error" th:errors="*{symbol}"></div>
+                        </div>
+                    </div>
+                    <div class="actions" style="margin-top: 24px;">
+                        <button class="btn btn-primary" type="submit">
+                            <i class="bi bi-floppy" aria-hidden="true"></i> Salva modifiche
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

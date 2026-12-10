@@ -26,6 +26,8 @@ public class ItemForm {
     private boolean active = true;
 
     private boolean trackStock = true;
+    private boolean trackLots;
+    private boolean requireLotExpiration;
 
     @NotBlank(message = "Il prezzo di vendita è obbligatorio")
     private String basePrice;
@@ -89,6 +91,22 @@ public class ItemForm {
 
     public void setTrackStock(boolean trackStock) {
         this.trackStock = trackStock;
+    }
+
+    public boolean isTrackLots() {
+        return trackLots;
+    }
+
+    public void setTrackLots(boolean trackLots) {
+        this.trackLots = trackLots;
+    }
+
+    public boolean isRequireLotExpiration() {
+        return requireLotExpiration;
+    }
+
+    public void setRequireLotExpiration(boolean requireLotExpiration) {
+        this.requireLotExpiration = requireLotExpiration;
     }
 
     public String getBasePrice() {

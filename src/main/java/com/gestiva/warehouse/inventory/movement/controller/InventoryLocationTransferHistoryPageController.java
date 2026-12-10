@@ -79,6 +79,7 @@ public class InventoryLocationTransferHistoryPageController {
                 t.movement_date,
                 w.code AS warehouse_code,
                 i.code AS item_code,
+                lot.lot_code,
                 CASE
                     WHEN t.source_location_id IS NULL
                         THEN 'Senza ubicazione'
@@ -97,6 +98,10 @@ public class InventoryLocationTransferHistoryPageController {
             JOIN item i
               ON i.id = t.item_id
              AND i.tenant_id = t.tenant_id
+            LEFT JOIN inventory_lot lot
+              ON lot.id = t.lot_id
+             AND lot.tenant_id = t.tenant_id
+             AND lot.item_id = t.item_id
             LEFT JOIN warehouse_location src
               ON src.id = t.source_location_id
              AND src.tenant_id = t.tenant_id
@@ -122,6 +127,7 @@ public class InventoryLocationTransferHistoryPageController {
                         rs.getDate("movement_date").toLocalDate(),
                         rs.getString("warehouse_code"),
                         rs.getString("item_code"),
+                        rs.getString("lot_code"),
                         rs.getString("source_code"),
                         rs.getString("target_code"),
                         rs.getBigDecimal("quantity"),
@@ -144,6 +150,7 @@ public class InventoryLocationTransferHistoryPageController {
             LocalDate movementDate,
             String warehouseCode,
             String itemCode,
+            String lotCode,
             String sourceCode,
             String targetCode,
             BigDecimal quantity,

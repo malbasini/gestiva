@@ -157,6 +157,7 @@ public class InventoryValuationService {
         layer.setLocationId(movement.getLocationId());
 
         layer.setItemId(movement.getItemId());
+        layer.setLotId(movement.getLotId());
         layer.setSourceMovementId(movement.getId());
         layer.setLayerDate(movement.getMovementDate());
 
@@ -226,16 +227,26 @@ public class InventoryValuationService {
             );
         }
 
-        // Recupera soltanto gli strati FIFO della società e del magazzino.
-        List<InventoryLayer> candidateLayers = inventoryLayerRepository
-                .findByTenantIdAndCompanyIdAndWarehouseIdAndItemIdAndClosedFalseOrderByLayerDateAscIdAsc(
-                        tenantId,
-                        companyId,
-                        warehouseId,
-                        movement.getItemId()
-                );
-
         BigDecimal qtyToConsume = scaleQty(movement.getQuantity());
+        Long lotId = movement.getLotId();
+        List<InventoryLayer> candidateLayers;
+        if (lotId == null) {
+            candidateLayers = inventoryLayerRepository
+                    .findByTenantIdAndCompanyIdAndWarehouseIdAndItemIdAndClosedFalseOrderByLayerDateAscIdAsc(
+                            tenantId, companyId, warehouseId, movement.getItemId()
+                    );
+        } else {
+            candidateLayers = inventoryLayerRepository.findOpenLayersByExactLotContextForUpdate(
+                    tenantId, companyId, warehouseId, movement.getLocationId(), movement.getItemId(), lotId
+            );
+            BigDecimal available = candidateLayers.stream()
+                    .map(layer -> scaleQty(layer.getRemainingQty()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (available.compareTo(qtyToConsume) < 0) {
+                throw new BusinessException("Disponibilità FIFO insufficiente per il lotto nell’ubicazione selezionata.");
+            }
+        }
+
         BigDecimal remaining = qtyToConsume;
         BigDecimal totalCost = zeroCost();
 
@@ -249,8 +260,8 @@ public class InventoryValuationService {
             // Anche locationId null consuma esclusivamente layer null.
             // I consumi storici già registrati non vengono modificati.
             Long movementLocationId = movement.getLocationId();
-            if (!java.util.Objects.equals(
-                    movementLocationId, layer.getLocationId())) {
+            if (!java.util.Objects.equals(movementLocationId, layer.getLocationId())
+                    || !java.util.Objects.equals(movement.getLotId(), layer.getLotId())) {
                 continue;
             }
 
@@ -422,7 +433,8 @@ public class InventoryValuationService {
                         ));
 
                 if (!warehouseId.equals(layer.getWarehouseId())
-                        || !original.getItemId().equals(layer.getItemId())) {
+                        || !original.getItemId().equals(layer.getItemId())
+                        || !java.util.Objects.equals(original.getLotId(), layer.getLotId())) {
                     throw new BusinessException(
                             "Il livello FIFO non appartiene all'articolo o al magazzino."
                     );

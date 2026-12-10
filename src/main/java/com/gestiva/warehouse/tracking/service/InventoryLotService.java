@@ -130,6 +130,29 @@ public class InventoryLotService {
         return lotRepository.save(lot);
     }
 
+    @Transactional
+    public void updateDetails(Long tenantId, Long itemId, Long lotId,
+                              LocalDate productionDate, LocalDate expirationDate, String notes) {
+        validateIdentifiers(tenantId, itemId);
+        if (lotId == null || lotId <= 0) {
+            throw new BusinessException("L'identificativo del lotto è obbligatorio.");
+        }
+
+        InventoryLot lot = lotRepository.findByTenantIdAndItemIdAndIdForUpdate(tenantId, itemId, lotId)
+                .orElseThrow(() -> new BusinessException("Lotto non trovato."));
+        validateDates(productionDate, expirationDate);
+        if (lot.getItem().isTrackExpiration() && expirationDate == null) {
+            throw new BusinessException("La data di scadenza è obbligatoria per questo articolo.");
+        }
+        String normalizedNotes = normalizeNotes(notes);
+        if (normalizedNotes != null && normalizedNotes.length() > 500) {
+            throw new BusinessException("Le note non possono superare 500 caratteri.");
+        }
+        lot.setProductionDate(productionDate);
+        lot.setExpirationDate(expirationDate);
+        lot.setNotes(normalizedNotes);
+    }
+
     // =========================================================
     // RECUPERO SINGOLO LOTTO
     // =========================================================

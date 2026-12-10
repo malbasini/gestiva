@@ -77,6 +77,7 @@ public class ItemPageController {
         Long tenantId = tenantContext.getCurrentTenantId();
         var item = itemWebService.getDetail(tenantId, id);
         model.addAttribute("item", item);
+        model.addAttribute("canManageLots", item.isStockManaged() && itemWebService.canConfigureLots(tenantId));
         model.addAttribute(
                 "alternativeUoms",
                 itemUomRepository.findByTenantIdAndItemIdOrderByIdAsc(
@@ -98,6 +99,7 @@ public class ItemPageController {
         );
         model.addAttribute("itemForm", new ItemForm());
         model.addAttribute("formMode", "create");
+        model.addAttribute("canConfigureLots", itemWebService.canConfigureLots(tenantContext.getCurrentTenantId()));
         model.addAttribute("activeMenu", "items");
         return "warehouse/item/item-form";
     }
@@ -115,6 +117,7 @@ public class ItemPageController {
                     )
             );
             model.addAttribute("formMode", "create");
+        model.addAttribute("canConfigureLots", itemWebService.canConfigureLots(tenantContext.getCurrentTenantId()));
             model.addAttribute("activeMenu", "items");
             return "warehouse/item/item-form";
         }
@@ -142,6 +145,7 @@ public class ItemPageController {
             );
 
             model.addAttribute("formMode", "create");
+        model.addAttribute("canConfigureLots", itemWebService.canConfigureLots(tenantContext.getCurrentTenantId()));
             model.addAttribute("activeMenu", "items");
 
             return "warehouse/item/item-form";

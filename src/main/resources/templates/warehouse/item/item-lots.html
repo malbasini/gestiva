@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Lotti articolo - Gestiva V2</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+    <style>
+        .lot-form-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Lotti articolo</h1>
+                        <p th:text="${item.code + ' · ' + item.name}"></p>
+                    </div>
+                    <div class="page-header-right">
+                        <a class="btn btn-outline-secondary" th:href="@{/items/{id}(id=${item.id})}">Torna all'articolo</a>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead><tr><th>Codice</th><th>Produzione</th><th>Scadenza</th><th>Stato</th><th>Note</th><th>Azioni</th></tr></thead>
+                        <tbody>
+                        <tr th:each="lot : ${lots}">
+                            <td th:text="${lot.lotCode}"></td>
+                            <td th:text="${lot.productionDate == null ? '—' : #temporals.format(lot.productionDate, 'dd/MM/yyyy')}"></td>
+                            <td th:text="${lot.expirationDate == null ? '—' : #temporals.format(lot.expirationDate, 'dd/MM/yyyy')}"></td>
+                            <td th:text="${lot.active ? 'Attivo' : 'Inattivo'}"></td>
+                            <td th:text="${lot.notes ?: '—'}"></td>
+                            <td><a th:href="@{/items/{id}/lots(id=${item.id},edit=${lot.id})}">Modifica dati</a></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(lots)}"><td colspan="6">Nessun lotto registrato.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card" th:if="${canCreate or editLotId != null}">
+                <h2 th:text="${editLotId == null ? 'Nuovo lotto' : 'Modifica dati lotto'}"></h2>
+                <form method="post" th:action="@{/items/{id}/lots(id=${item.id})}">
+                    <input type="hidden" th:if="${editLotId != null}" name="editLotId" th:value="${editLotId}"/>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="lotCode">Codice lotto</label>
+                            <input id="lotCode" name="lotCode" maxlength="100" required
+                                   th:value="${lotCode}" th:readonly="${editLotId != null}"/>
+                        </div>
+                        <div class="form-field">
+                            <label for="productionDate">Data di produzione</label>
+                            <input id="productionDate" name="productionDate" type="text" inputmode="numeric"
+                                   placeholder="gg/mm/aaaa" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" th:value="${productionDate}"/>
+                        </div>
+                        <div class="form-field">
+                            <label for="expirationDate">Data di scadenza</label>
+                            <input id="expirationDate" name="expirationDate" type="text" inputmode="numeric"
+                                   placeholder="gg/mm/aaaa" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+                                   th:value="${expirationDate}" th:required="${item.trackExpiration}"/>
+                        </div>
+                        <div class="form-field full">
+                            <label for="lotNotes">Note</label>
+                            <textarea id="lotNotes" name="notes" rows="3" maxlength="500" th:text="${notes}"></textarea>
+                        </div>
+                    </div>
+                    <div class="lot-form-actions">
+                        <button class="btn btn-primary" type="submit">Salva lotto</button>
+                        <a class="btn btn-outline-secondary" th:if="${editLotId != null}"
+                           th:href="@{/items/{id}/lots(id=${item.id})}">Annulla modifica</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

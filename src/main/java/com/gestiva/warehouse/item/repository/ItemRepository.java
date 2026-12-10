@@ -16,6 +16,7 @@ public interface ItemRepository extends JpaRepository<Item, Long>, JpaSpecificat
     Optional<Item> findWithBaseUomByTenantIdAndId(Long tenantId, Long id);
     Optional<Item> findByTenantIdAndCode(Long tenantId, String code);
     boolean existsByTenantIdAndCode(Long tenantId, String code);
+    boolean existsByTenantIdAndBaseUom_IdAndActiveTrue(Long tenantId, Long uomId);
     List<Item> findByTenantIdAndActiveTrueOrderByNameAsc(Long tenantId);
     List<Item> findByTenantIdAndActiveTrueOrderByCodeAsc(Long tenantId);
     List<Item> findByTenantIdOrderByCodeAsc(Long tenantId);

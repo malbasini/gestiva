@@ -50,15 +50,7 @@ public class WarehouseLocationService {
             );
         }
 
-        Warehouse warehouse = warehouseRepository
-                .findByTenantIdAndCompanyIdAndId(
-                        tenantId,
-                        companyId,
-                        warehouseId
-                )
-                .orElseThrow(() -> new BusinessException(
-                        "Magazzino non trovato per l'azienda."
-                ));
+        Warehouse warehouse = lockWarehouse(tenantId, companyId, warehouseId);
 
         if (!warehouse.isActive()) {
             throw new BusinessException(
@@ -173,12 +165,8 @@ public class WarehouseLocationService {
             );
         }
 
-        WarehouseLocation location = getById(
-                tenantId,
-                companyId,
-                warehouseId,
-                locationId
-        );
+        lockWarehouse(tenantId, companyId, warehouseId);
+        WarehouseLocation location = findLocation(tenantId, warehouseId, locationId);
 
         String normalizedName = normalizeName(name);
         String normalizedBarcode = normalizeBarcode(barcode);
@@ -209,6 +197,34 @@ public class WarehouseLocationService {
         return locationRepository.save(location);
     }
 
+    @Transactional
+    public void reactivate(Long tenantId, Long companyId, Long warehouseId, Long locationId) {
+        if (tenantId == null || companyId == null || warehouseId == null || locationId == null) {
+            throw new BusinessException("Tenant, società, magazzino e ubicazione sono obbligatori.");
+        }
+
+        Warehouse warehouse = lockWarehouse(tenantId, companyId, warehouseId);
+        if (!warehouse.isActive()) {
+            throw new BusinessException("Non è possibile riattivare un’ubicazione in un magazzino inattivo.");
+        }
+        if (!warehouse.getCompany().isActive()) {
+            throw new BusinessException("Non è possibile riattivare un’ubicazione di una società inattiva.");
+        }
+
+        WarehouseLocation location = findLocation(tenantId, warehouseId, locationId);
+        WarehouseLocation parent = location.getParentLocation();
+        if (parent != null && !parent.isActive()) {
+            throw new BusinessException("Riattiva prima l’ubicazione padre.");
+        }
+
+        location.setActive(true);
+    }
+
+    private Warehouse lockWarehouse(Long tenantId, Long companyId, Long warehouseId) {
+        return warehouseRepository.findByTenantAndCompanyAndIdForUpdate(tenantId, companyId, warehouseId)
+                .orElseThrow(() -> new BusinessException("Magazzino non trovato per l'azienda."));
+    }
+
     public WarehouseLocation getById(
             Long tenantId,
             Long companyId,
@@ -216,7 +232,10 @@ public class WarehouseLocationService {
             Long locationId) {
 
         getWarehouse(tenantId, companyId, warehouseId);
+        return findLocation(tenantId, warehouseId, locationId);
+    }
 
+    private WarehouseLocation findLocation(Long tenantId, Long warehouseId, Long locationId) {
         return locationRepository
                 .findByTenantIdAndWarehouseIdAndId(
                         tenantId,

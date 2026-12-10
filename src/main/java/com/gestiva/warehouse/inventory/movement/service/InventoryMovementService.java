@@ -1,5 +1,6 @@
 package com.gestiva.warehouse.inventory.movement.service;
 
+import com.gestiva.warehouse.item.entity.InventoryTrackingType;
 import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.inventory.movement.entity.InventoryMovement;
 import com.gestiva.common.exception.BusinessException;
@@ -93,6 +94,24 @@ public class InventoryMovementService {
                 referenceId,
                 notes,
                 false
+        );
+    }
+
+    public Long registerLotAdjustment(
+            Long tenantId, Long companyId, Long warehouseId, Long locationId,
+            Long itemId, Long lotId, LocalDate movementDate, boolean inbound, BigDecimal quantity,
+            BigDecimal unitCost, String notes) {
+
+        if (lotId == null) {
+            throw new BusinessException("Seleziona un lotto attivo.");
+        }
+
+        String movementType = inbound ? "ADJUSTMENT_IN" : "ADJUSTMENT_OUT";
+        String causalCode = inbound ? "MANUAL_ADJUSTMENT_IN" : "MANUAL_ADJUSTMENT_OUT";
+        return registerMovementInternal(
+                tenantId, companyId, warehouseId, locationId, itemId, lotId,
+                movementDate, movementType, causalCode, quantity,
+                unitCost, "MANUAL_INVENTORY", null, notes, false
         );
     }
 
@@ -256,6 +275,17 @@ public class InventoryMovementService {
             throw new BusinessException(
                     "L'articolo non è gestito a magazzino."
             );
+        }
+
+        if (!locationTransfer && "MANUAL_INVENTORY".equals(referenceType)) {
+            if (item.getTrackingType() == InventoryTrackingType.LOT) {
+                if (lotId == null) {
+                    throw new BusinessException("Seleziona un lotto attivo.");
+                }
+                trackingValidator.validateNewPosting(tenantId, itemId, lotId);
+            } else if (lotId != null) {
+                throw new BusinessException("Lotto consentito solo per articoli con tracciabilità LOT.");
+            }
         }
 
         if (locationTransfer) {
@@ -719,6 +749,7 @@ public class InventoryMovementService {
         reversal.setLocationId(original.getLocationId());
 
         reversal.setItemId(original.getItemId());
+        reversal.setLotId(original.getLotId());
         reversal.setMovementDate(reversalDate);
         reversal.setMovementType(
                 reverseType(original.getMovementType())

@@ -1,6 +1,7 @@
 package com.gestiva.warehouse.uom.service;
 
 import com.gestiva.common.exception.BusinessException;
+import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.uom.entity.UnitOfMeasure;
 import com.gestiva.warehouse.uom.entity.UnitOfMeasureDimension;
 import com.gestiva.warehouse.uom.repository.UnitOfMeasureRepository;
@@ -14,9 +15,11 @@ import java.util.Locale;
 public class UnitOfMeasureService {
 
     private final UnitOfMeasureRepository repository;
+    private final ItemRepository itemRepository;
 
-    public UnitOfMeasureService(UnitOfMeasureRepository repository) {
+    public UnitOfMeasureService(UnitOfMeasureRepository repository, ItemRepository itemRepository) {
         this.repository = repository;
+        this.itemRepository = itemRepository;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +72,48 @@ public class UnitOfMeasureService {
         uom.setActive(true);
 
         return repository.save(uom);
+    }
+
+    @Transactional(readOnly = true)
+    public UnitOfMeasure getById(Long tenantId, Long uomId) {
+        validateTenant(tenantId);
+        return repository.findByTenantIdAndId(tenantId, uomId)
+                .orElseThrow(() -> new BusinessException("Unità di misura non trovata."));
+    }
+
+    @Transactional
+    public void updateMetadata(Long tenantId, Long uomId, String name, String symbol) {
+        UnitOfMeasure uom = lockUnit(tenantId, uomId);
+        String normalizedName = normalizeRequired(name, "Descrizione", 100);
+        String normalizedSymbol = normalizeRequired(symbol, "Simbolo", 20);
+
+        uom.setName(normalizedName);
+        uom.setSymbol(normalizedSymbol);
+    }
+
+    @Transactional
+    public void deactivate(Long tenantId, Long uomId) {
+        UnitOfMeasure uom = lockUnit(tenantId, uomId);
+        if (!uom.isActive()) {
+            return;
+        }
+
+        if (itemRepository.existsByTenantIdAndBaseUom_IdAndActiveTrue(tenantId, uomId)) {
+            throw new BusinessException("L’unità di misura è ancora utilizzata come unità base da articoli attivi.");
+        }
+
+        uom.setActive(false);
+    }
+
+    @Transactional
+    public void reactivate(Long tenantId, Long uomId) {
+        lockUnit(tenantId, uomId).setActive(true);
+    }
+
+    private UnitOfMeasure lockUnit(Long tenantId, Long uomId) {
+        validateTenant(tenantId);
+        return repository.findByTenantAndIdForUpdate(tenantId, uomId)
+                .orElseThrow(() -> new BusinessException("Unità di misura non trovata."));
     }
 
     private void validateTenant(Long tenantId) {

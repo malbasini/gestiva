@@ -59,23 +59,7 @@ public class WarehouseService {
         String normalizedCode = normalizeCode(code);
         String normalizedName = normalizeName(name);
 
-        if (normalizedCode.length() > 30) {
-            throw new BusinessException(
-                    "Il codice del magazzino non può superare 30 caratteri."
-            );
-        }
-
-        if (normalizedName.length() > 180) {
-            throw new BusinessException(
-                    "Il nome del magazzino non può superare 180 caratteri."
-            );
-        }
-
-        if (description != null && description.length() > 500) {
-            throw new BusinessException(
-                    "La descrizione non può superare 500 caratteri."
-            );
-        }
+        String normalizedDescription = normalizeDescription(description);
 
         if (warehouseRepository.existsByTenantIdAndCompanyIdAndCode(
                 tenantId,
@@ -93,9 +77,7 @@ public class WarehouseService {
         warehouse.setCompany(company);
         warehouse.setCode(normalizedCode);
         warehouse.setName(normalizedName);
-        warehouse.setDescription(
-                description == null ? null : description.trim()
-        );
+        warehouse.setDescription(normalizedDescription);
 
         warehouse.setWarehouseType(
                 warehouseType != null
@@ -107,6 +89,53 @@ public class WarehouseService {
         warehouse.setActive(true);
 
         return warehouseRepository.save(warehouse);
+    }
+
+    @Transactional
+    public Warehouse update(Long tenantId, Long companyId, Long warehouseId, String code,
+                            String name, String description, WarehouseType warehouseType) {
+        if (tenantId == null || companyId == null || warehouseId == null) {
+            throw new BusinessException("Tenant, società e magazzino sono obbligatori.");
+        }
+        if (warehouseType == null) {
+            throw new BusinessException("Seleziona il tipo di magazzino.");
+        }
+
+        String normalizedCode = normalizeCode(code);
+        String normalizedName = normalizeName(name);
+        String normalizedDescription = normalizeDescription(description);
+
+        Warehouse warehouse = warehouseRepository.findByTenantAndCompanyAndIdForUpdate(
+                tenantId, companyId, warehouseId
+        ).orElseThrow(() -> new BusinessException("Magazzino non trovato nella società attiva."));
+
+        if (!normalizedCode.equals(warehouse.getCode())
+                && warehouseRepository.existsByTenantIdAndCompanyIdAndCode(tenantId, companyId, normalizedCode)) {
+            throw new BusinessException("Esiste già un magazzino con questo codice per l'azienda.");
+        }
+
+        warehouse.setCode(normalizedCode);
+        warehouse.setName(normalizedName);
+        warehouse.setDescription(normalizedDescription);
+        warehouse.setWarehouseType(warehouseType);
+        return warehouse;
+    }
+
+    @Transactional
+    public void reactivate(Long tenantId, Long companyId, Long warehouseId) {
+        if (tenantId == null || companyId == null || warehouseId == null) {
+            throw new BusinessException("Tenant, società e magazzino sono obbligatori.");
+        }
+
+        Warehouse warehouse = warehouseRepository.findByTenantAndCompanyAndIdForUpdate(
+                tenantId, companyId, warehouseId
+        ).orElseThrow(() -> new BusinessException("Magazzino non trovato nella società attiva."));
+
+        if (!warehouse.getCompany().isActive()) {
+            throw new BusinessException("Non è possibile riattivare un magazzino di una società inattiva.");
+        }
+
+        warehouse.setActive(true);
     }
 
     /**
@@ -164,7 +193,11 @@ public class WarehouseService {
             );
         }
 
-        return code.trim().toUpperCase(Locale.ROOT);
+        String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
+        if (normalizedCode.length() > 30) {
+            throw new BusinessException("Il codice del magazzino non può superare 30 caratteri.");
+        }
+        return normalizedCode;
     }
 
     private String normalizeName(String name) {
@@ -175,6 +208,17 @@ public class WarehouseService {
             );
         }
 
-        return name.trim();
+        String normalizedName = name.trim();
+        if (normalizedName.length() > 180) {
+            throw new BusinessException("Il nome del magazzino non può superare 180 caratteri.");
+        }
+        return normalizedName;
+    }
+
+    private String normalizeDescription(String description) {
+        if (description != null && description.length() > 500) {
+            throw new BusinessException("La descrizione non può superare 500 caratteri.");
+        }
+        return description == null ? null : description.trim();
     }
 }

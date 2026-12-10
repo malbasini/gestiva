@@ -171,6 +171,20 @@
                                     <i class="bi bi-slash-circle"></i>
                                     Disattiva
                                 </button>
+                                <button th:unless="${location.active}"
+                                        type="button"
+                                        class="btn btn-outline-success btn-sm"
+                                        style="margin-left:6px;"
+                                        data-confirm-title="Riattiva ubicazione"
+                                        th:data-confirm-message="${'Confermi la riattivazione di ' + location.code + '?'}"
+                                        th:data-confirm-action="@{/warehouse/locations/{locationId}/reactivate(locationId=${location.id},warehouseId=${selectedWarehouseId})}"
+                                        data-confirm-method="post"
+                                        data-confirm-submit="Conferma riattivazione"
+                                        data-confirm-submit-class="btn-success"
+                                        onclick="openConfirmModal(this)">
+                                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                    Riattiva
+                                </button>
                             </td>
 
                         </tr>
@@ -192,5 +206,10 @@
 
 </div>
 <div th:replace="~{fragments/layout :: modalFragment}"></div>
+<script>
+    document.getElementById("warehouseId").addEventListener("change", function () {
+        this.form.requestSubmit();
+    });
+</script>
 </body>
 </html>

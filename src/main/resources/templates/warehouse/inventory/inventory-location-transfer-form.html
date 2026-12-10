@@ -30,6 +30,10 @@
             max-width: 100%;
         }
 
+        .transfer-page #lotField[hidden] {
+            display: none;
+        }
+
         .transfer-page .form-field.full {
             grid-column: 1 / -1;
         }
@@ -90,11 +94,6 @@
                     </div>
                 </div>
 
-                <div class="alert alert-danger"
-                     th:if="${errorMessage != null}"
-                     th:text="${errorMessage}"
-                     role="alert"></div>
-
                 <div class="alert alert-info">
                     <i class="bi bi-info-circle"></i>
                     Trasferimento interno con valorizzazione FIFO.
@@ -143,6 +142,15 @@
                                         th:text="${item.label}">
                                 </option>
                             </select>
+                        </div>
+
+                        <div id="lotField" class="form-field full" hidden>
+                            <label for="lotId">Lotto *</label>
+                            <select id="lotId" name="lotId" disabled
+                                    th:attr="data-lots-url=@{/inventory/transfers/lots},data-initial-value=${lotId}">
+                                <option value="">Seleziona un lotto</option>
+                            </select>
+                            <span id="lotStatus" class="muted" role="status"></span>
                         </div>
 
                         <div class="form-field">
@@ -351,6 +359,56 @@
     const availabilityText =
         document.getElementById("fifoAvailableQty");
 
+    const lotField = document.getElementById("lotField");
+    const lot = document.getElementById("lotId");
+    const lotStatus = document.getElementById("lotStatus");
+    let lotRequest = null;
+    let trackingType = null;
+
+    async function refreshLots(initialLot) {
+        if (lotRequest) lotRequest.abort();
+        trackingType = null;
+        lotField.hidden = true;
+        lot.disabled = true;
+        lot.required = false;
+        lot.replaceChildren(new Option("Seleziona un lotto", ""));
+        lotStatus.textContent = "";
+        refreshAvailability();
+        if (!item.value) return;
+
+        const controller = new AbortController();
+        lotRequest = controller;
+        const url = new URL(lot.dataset.lotsUrl, window.location.origin);
+        url.searchParams.set("itemId", item.value);
+        try {
+            const response = await fetch(url, { signal: controller.signal, credentials: "same-origin" });
+            if (!response.ok) throw new Error("Lotti non consultabili");
+            const result = await response.json();
+            if (lotRequest !== controller) return;
+            trackingType = result.trackingType;
+            if (trackingType !== "LOT") return;
+
+            lotField.hidden = false;
+            lot.disabled = false;
+            lot.required = true;
+            for (const entry of result.lots) {
+                const label = entry.expirationDate
+                    ? entry.code + " · scad. " + entry.expirationDate.split("-").reverse().join("/")
+                    : entry.code;
+                lot.add(new Option(label, String(entry.id)));
+            }
+            if (initialLot && Array.from(lot.options).some(option => option.value === initialLot)) {
+                lot.value = initialLot;
+            }
+            if (result.lots.length === 0) lotStatus.textContent = "Nessun lotto attivo per l’articolo.";
+        } catch (error) {
+            if (error.name === "AbortError" || lotRequest !== controller) return;
+            trackingType = "UNAVAILABLE";
+        } finally {
+            if (lotRequest === controller) refreshAvailability();
+        }
+    }
+
     let availabilityRequest = null;
     let availabilityVersion = 0;
 
@@ -372,6 +430,18 @@
             return;
         }
 
+        if (trackingType === null || trackingType === "UNAVAILABLE") {
+            availabilityText.textContent = trackingType === null
+                ? "Caricamento lotti..."
+                : "Impossibile caricare i lotti dell’articolo.";
+            return;
+        }
+
+        if (trackingType === "LOT" && !lot.value) {
+            availabilityText.textContent = "Seleziona il lotto per vedere la disponibilità.";
+            return;
+        }
+
         availabilityText.textContent = "Caricamento...";
 
         const controller = new AbortController();
@@ -385,6 +455,7 @@
         url.searchParams.set("warehouseId", warehouseId);
         url.searchParams.set("itemId", itemId);
         url.searchParams.set("sourceLocationId", locationId);
+        if (trackingType === "LOT") url.searchParams.set("lotId", lot.value);
 
         try {
             const response = await fetch(url.toString(), {
@@ -441,13 +512,14 @@
         "change", refreshAvailability
     );
     item.addEventListener(
-        "change", refreshAvailability
+        "change", () => refreshLots()
     );
+    lot.addEventListener("change", refreshAvailability);
     source.addEventListener(
         "change", refreshAvailability
     );
 
-    refreshAvailability();
+    refreshLots(lot.dataset.initialValue);
 
     const quantityField =
         document.getElementById("quantity");

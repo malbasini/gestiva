@@ -48,13 +48,14 @@
                         <th>Dimensione</th>
                         <th>Decimali</th>
                         <th>Stato</th>
+                        <th>Azioni</th>
                     </tr>
                     </thead>
 
                     <tbody>
 
                     <tr th:if="${#lists.isEmpty(uoms)}">
-                        <td colspan="6" class="muted">
+                        <td colspan="7" class="muted">
                             Nessuna unità di misura configurata.
                         </td>
                     </tr>
@@ -88,6 +89,32 @@
                                 Attiva
                             </span>
                         </td>
+                        <td>
+                            <a class="btn btn-outline-primary btn-sm"
+                               th:href="@{/warehouse/uoms/{id}/edit(id=${uom.id})}">
+                                <i class="bi bi-pencil-square" aria-hidden="true"></i> Modifica
+                            </a>
+                            <button class="btn btn-outline-danger btn-sm" type="button" th:if="${uom.active}"
+                                    data-confirm-title="Disattiva unità di misura"
+                                    th:data-confirm-message="${'Confermi la disattivazione di ' + uom.code + '?'}"
+                                    th:data-confirm-action="@{/warehouse/uoms/{id}/deactivate(id=${uom.id})}"
+                                    data-confirm-method="post"
+                                    data-confirm-submit="Conferma disattivazione"
+                                    data-confirm-submit-class="btn-danger"
+                                    onclick="openConfirmModal(this)">
+                                <i class="bi bi-slash-circle" aria-hidden="true"></i> Disattiva
+                            </button>
+                            <button class="btn btn-outline-success btn-sm" type="button" th:unless="${uom.active}"
+                                    data-confirm-title="Riattiva unità di misura"
+                                    th:data-confirm-message="${'Confermi la riattivazione di ' + uom.code + '?'}"
+                                    th:data-confirm-action="@{/warehouse/uoms/{id}/reactivate(id=${uom.id})}"
+                                    data-confirm-method="post"
+                                    data-confirm-submit="Conferma riattivazione"
+                                    data-confirm-submit-class="btn-success"
+                                    onclick="openConfirmModal(this)">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Riattiva
+                            </button>
+                        </td>
 
                     </tr>
 
@@ -106,5 +133,6 @@
     <div th:replace="~{fragments/layout :: appFooter}"></div>
 
 </div>
+<div th:replace="~{fragments/layout :: modalFragment}"></div>
 </body>
 </html>

@@ -6,6 +6,11 @@ import com.gestiva.warehouse.item.entity.ItemType;
 import com.gestiva.common.util.NumberInputUtils;
 import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.warehouse.item.entity.Item;
+import com.gestiva.warehouse.item.entity.InventoryTrackingType;
+import com.gestiva.security.tenant.repository.TenantRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.item.repository.ItemUomRepository;
 import com.gestiva.purchasing.order.repository.PurchaseOrderLineRepository;
@@ -34,6 +39,9 @@ import java.util.Locale;
 public class ItemWebService {
 
     private final ItemRepository itemRepository;
+
+    @Autowired
+    private TenantRepository tenantRepository;
     private final InventoryMovementRepository inventoryMovementRepository;
     private final InventoryLedgerWebService inventoryLedgerWebService;
     private final UnitOfMeasureRepository unitOfMeasureRepository;
@@ -118,9 +126,37 @@ public class ItemWebService {
         Item item = new Item();
         item.setTenantId(tenantId);
         applyForm(item, form);
+        if (form.isTrackLots()) {
+            requireLotSetupAccess(tenantId);
+            if (!item.isTrackStock()) {
+                throw new BusinessException("La tracciabilità per lotto è riservata ai prodotti.");
+            }
+            item.setTrackingType(InventoryTrackingType.LOT);
+            item.setTrackExpiration(form.isRequireLotExpiration());
+        } else if (form.isRequireLotExpiration()) {
+            throw new BusinessException("Attiva la tracciabilità per lotto per rendere obbligatoria la scadenza.");
+        }
         item.setCode(code);
 
         return itemRepository.save(item).getId();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canConfigureLots(Long tenantId) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return tenantId != null && authentication != null && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream().anyMatch(a ->
+                        "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_WAREHOUSE".equals(a.getAuthority()))
+                && tenantRepository != null && tenantRepository.findById(tenantId)
+                        .map(t -> t.isSubscriptionActive()
+                                && "PROFESSIONAL".equalsIgnoreCase(t.getSubscriptionPlan()))
+                        .orElse(false);
+    }
+
+    private void requireLotSetupAccess(Long tenantId) {
+        if (!canConfigureLots(tenantId)) {
+            throw new AccessDeniedException("Configurazione lotti riservata al piano Professional attivo.");
+        }
     }
 
     public void update(Long tenantId, Long id, ItemForm form) {
@@ -157,6 +193,10 @@ public class ItemWebService {
 
         item.setName(form.getName().trim());
         item.setDescription(form.getDescription());
+        if (item.getTrackingType() != null && item.getTrackingType() != InventoryTrackingType.NONE
+                && !"PRODUCT".equals(itemType)) {
+            throw new BusinessException("Un articolo con tracciabilità deve restare un prodotto.");
+        }
         item.setItemType(ItemType.valueOf(itemType));
 
         String uomCode = form.getUnitOfMeasure() == null
@@ -172,7 +212,7 @@ public class ItemWebService {
         }
 
         UnitOfMeasure baseUom = unitOfMeasureRepository
-                .findByTenantIdAndCode(
+                .findByTenantAndCodeForUpdate(
                         item.getTenantId(),
                         uomCode
                 )
@@ -188,7 +228,8 @@ public class ItemWebService {
         boolean baseUomChanged = currentBaseUom == null
                 || !currentBaseUom.getId().equals(baseUom.getId());
 
-        if (baseUomChanged && !baseUom.isActive()) {
+        boolean reactivatingItem = form.isActive() && !item.isActive();
+        if ((baseUomChanged || reactivatingItem) && !baseUom.isActive()) {
             throw new BusinessException(
                     "Non è possibile selezionare un'unità di misura inattiva."
             );
@@ -314,6 +355,7 @@ public class ItemWebService {
         v.setActive(item.isActive());
         v.setTrackStock(item.isTrackStock());
         v.setStockManaged(item.isTrackStock());
+        v.setTrackingType(item.getTrackingType());
         v.setFormattedBasePrice(item.getBasePrice() != null ? PdfFormatUtils.formatDecimal(item.getBasePrice(),2) + " €" : "-");
         v.setFormattedPurchasePrice(
                 item.getPurchasePrice() != null

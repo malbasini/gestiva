@@ -108,6 +108,16 @@ public class InventoryLocationTransferPageController {
         return VIEW;
     }
 
+    public String postTransfer(
+            Long warehouseId, Long itemId, String sourceSelection,
+            Long targetLocationId, BigDecimal quantity, LocalDate movementDate,
+            String notes, String operationKey, HttpSession session,
+            Model model, RedirectAttributes redirectAttributes) {
+        return postTransfer(warehouseId, itemId, sourceSelection, targetLocationId,
+                quantity, movementDate, notes, operationKey, session, model,
+                redirectAttributes, null);
+    }
+
     @PostMapping
     public String postTransfer(
             @RequestParam(required = false) Long warehouseId,
@@ -123,7 +133,8 @@ public class InventoryLocationTransferPageController {
             @RequestParam(required = false) String operationKey,
             HttpSession session,
             Model model,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes,
+            @RequestParam(required = false) Long lotId) {
 
         Long tenantId = tenantContext.getCurrentTenantId();
         requireProfessional(tenantId);
@@ -195,18 +206,13 @@ public class InventoryLocationTransferPageController {
 
             // Il coordinatore verifica nuovamente contesto,
             // lock, disponibilità FIFO e idempotenza.
-            Long transferId = coordinator.post(
-                    tenantId,
-                    companyId,
-                    warehouseId,
-                    itemId,
-                    sourceLocationId,
-                    targetLocationId,
-                    quantity,
-                    movementDate,
-                    notes,
-                    operationKey
-            );
+            Long transferId = lotId == null
+                    ? coordinator.post(tenantId, companyId, warehouseId, itemId,
+                            sourceLocationId, targetLocationId, quantity, movementDate,
+                            notes, operationKey)
+                    : coordinator.post(tenantId, companyId, warehouseId, itemId, lotId,
+                            sourceLocationId, targetLocationId, quantity, movementDate,
+                            notes, operationKey);
 
             redirectAttributes.addFlashAttribute(
                     "successMessage",
@@ -223,6 +229,7 @@ public class InventoryLocationTransferPageController {
             model.addAttribute("errorMessage", ex.getMessage());
             model.addAttribute("warehouseId", warehouseId);
             model.addAttribute("itemId", itemId);
+            model.addAttribute("lotId", lotId);
             model.addAttribute("sourceLocationId", sourceSelection);
             model.addAttribute("targetLocationId", targetLocationId);
             model.addAttribute("quantity", quantity);

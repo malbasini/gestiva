@@ -17,6 +17,8 @@ public class InventoryAdjustmentForm {
 
     private Long locationId;
 
+    private Long lotId;
+
     @NotBlank(message = "Seleziona il tipo rettifica.")
     private String adjustmentType;
 
@@ -86,6 +88,14 @@ public class InventoryAdjustmentForm {
 
     public void setWarehouseId(Long warehouseId) {
         this.warehouseId = warehouseId;
+    }
+
+    public Long getLotId() {
+        return lotId;
+    }
+
+    public void setLotId(Long lotId) {
+        this.lotId = lotId;
     }
 
     public Long getLocationId() {

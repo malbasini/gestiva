@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Magazzini - Gestiva V2</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <section class="card">
+                <div th:replace="~{fragments/layout :: flashMessages}"></div>
+                <div class="page-header">
+                    <h1 class="page-title">Magazzini</h1>
+                    <a class="btn btn-primary" th:href="@{/warehouse/warehouses/new}">
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuovo magazzino
+                    </a>
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Codice</th>
+                                <th scope="col">Nome</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Stato</th>
+                                <th scope="col">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:if="${#lists.isEmpty(warehouses)}">
+                                <td colspan="5">Nessun magazzino per la società attiva.</td>
+                            </tr>
+                            <tr th:each="warehouse : ${warehouses}">
+                                <td th:text="${warehouse.code}"></td>
+                                <td th:text="${warehouse.name}"></td>
+                                <td th:switch="${warehouse.warehouseType.name()}">
+                                    <span th:case="'PHYSICAL'">Fisico</span>
+                                    <span th:case="'VIRTUAL'">Virtuale</span>
+                                    <span th:case="'TRANSIT'">In transito</span>
+                                    <span th:case="'THIRD_PARTY'">Presso terzi</span>
+                                </td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${warehouse.active} ? 'badge-active' : 'badge-cancelled'"
+                                          th:text="${warehouse.active ? 'Attivo' : 'Inattivo'}"></span>
+                                </td>
+                                <td>
+                                    <a class="btn btn-outline-primary btn-sm"
+                                       th:href="@{/warehouse/warehouses/{id}/edit(id=${warehouse.id})}">
+                                        <i class="bi bi-pencil-square" aria-hidden="true"></i> Modifica
+                                    </a>
+                                    <a class="btn btn-outline-info btn-sm" th:if="${warehouse.active}"
+                                       th:href="@{/warehouse/locations(warehouseId=${warehouse.id})}">
+                                        <i class="bi bi-geo-alt" aria-hidden="true"></i> Ubicazioni
+                                    </a>
+                                    <button class="btn btn-outline-danger btn-sm" type="button"
+                                            th:if="${warehouse.active}"
+                                            data-confirm-title="Disattiva magazzino"
+                                            th:data-confirm-message="${'Confermi la disattivazione di ' + warehouse.code + '? Il magazzino resterà nello storico.'}"
+                                            th:data-confirm-action="@{/warehouse/warehouses/{id}/deactivate(id=${warehouse.id},companyId=${selectedCompanyId})}"
+                                            data-confirm-method="post"
+                                            data-confirm-submit="Conferma disattivazione"
+                                            data-confirm-submit-class="btn-danger"
+                                            onclick="openConfirmModal(this)">
+                                        <i class="bi bi-slash-circle" aria-hidden="true"></i> Disattiva
+                                    </button>
+                                    <button class="btn btn-outline-success btn-sm" type="button"
+                                            th:unless="${warehouse.active}"
+                                            data-confirm-title="Riattiva magazzino"
+                                            th:data-confirm-message="${'Confermi la riattivazione di ' + warehouse.code + '?'}"
+                                            th:data-confirm-action="@{/warehouse/warehouses/{id}/reactivate(id=${warehouse.id},companyId=${selectedCompanyId})}"
+                                            data-confirm-method="post"
+                                            data-confirm-submit="Conferma riattivazione"
+                                            data-confirm-submit-class="btn-success"
+                                            onclick="openConfirmModal(this)">
+                                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Riattiva
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+<div th:replace="~{fragments/layout :: modalFragment}"></div>
+</body>
+</html>

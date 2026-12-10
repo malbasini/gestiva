@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title th:text="${warehouseId == null ? 'Nuovo magazzino - Gestiva V2' : 'Modifica magazzino - Gestiva V2'}">Magazzino - Gestiva V2</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <section class="card">
+                <div th:replace="~{fragments/layout :: flashMessages}"></div>
+                <div class="page-header">
+                    <h1 class="page-title" th:text="${warehouseId == null ? 'Nuovo magazzino' : 'Modifica magazzino'}"></h1>
+                    <a class="btn btn-outline-secondary" th:href="@{/warehouse/warehouses}">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i> Torna ai magazzini
+                    </a>
+                </div>
+                <form method="post" th:object="${warehouseForm}"
+                      th:action="${warehouseId == null} ? @{/warehouse/warehouses} : @{/warehouse/warehouses/{id}/edit(id=${warehouseId})}">
+                    <input type="hidden" th:field="*{companyId}"/>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="code">Codice</label>
+                            <input id="code" th:field="*{code}" maxlength="30" required/>
+                            <div class="field-error" th:errors="*{code}"></div>
+                        </div>
+                        <div class="form-field">
+                            <label for="name">Nome</label>
+                            <input id="name" th:field="*{name}" maxlength="180" required/>
+                            <div class="field-error" th:errors="*{name}"></div>
+                        </div>
+                        <div class="form-field">
+                            <label for="warehouseType">Tipo di magazzino</label>
+                            <select id="warehouseType" th:field="*{warehouseType}" required>
+                                <option value="PHYSICAL">Fisico</option>
+                                <option value="VIRTUAL">Virtuale</option>
+                                <option value="TRANSIT">In transito</option>
+                                <option value="THIRD_PARTY">Presso terzi</option>
+                            </select>
+                            <div class="field-error" th:errors="*{warehouseType}"></div>
+                        </div>
+                        <div class="form-field full">
+                            <label for="description">Descrizione</label>
+                            <textarea id="description" th:field="*{description}" rows="3" maxlength="500"></textarea>
+                            <div class="field-error" th:errors="*{description}"></div>
+                        </div>
+                    </div>
+                    <div class="actions" style="margin-top: 24px;">
+                        <button class="btn btn-primary" type="submit">
+                            <i class="bi bi-floppy" aria-hidden="true"></i>
+                            <span th:text="${warehouseId == null ? 'Crea magazzino' : 'Salva modifiche'}"></span>
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

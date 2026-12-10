@@ -366,6 +366,27 @@ public interface InventoryMovementRepository extends JpaRepository<InventoryMove
 
 
 
+    @Query("""
+            select m.itemId
+            from InventoryMovement m
+            where m.tenantId = :tenantId
+              and m.companyId = :companyId
+              and m.warehouseId = :warehouseId
+            group by m.itemId, m.locationId, m.lotId
+            having sum(
+                case
+                    when upper(m.movementType) in ('IN', 'ADJUSTMENT_IN') then m.quantity
+                    when upper(m.movementType) in ('OUT', 'ADJUSTMENT_OUT') then -m.quantity
+                    else 0
+                end
+            ) <> 0
+            """)
+    List<Long> findItemIdsWithNonZeroBalanceByWarehouse(
+            @Param("tenantId") Long tenantId,
+            @Param("companyId") Long companyId,
+            @Param("warehouseId") Long warehouseId
+    );
+
     // =====================================================
     // GESTIVA V2 - MOVIMENTAZIONE PER LOTTO V14
     // =====================================================

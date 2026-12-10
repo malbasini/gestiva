@@ -52,7 +52,9 @@
                             <th>Magazzino</th>
                             <td th:text="${transfer.warehouseCode}">MAG-TEST-001</td>
                             <th>Articolo</th>
-                            <td th:text="${transfer.itemCode}">TEST-ART-001</td>
+                            <td ><span th:text="${transfer.itemCode}">TEST-ART-001</span>
+                                <span th:if="${transfer.lotCode != null}" th:text="${' · Lotto ' + transfer.lotCode}"></span>
+                            </td>
                         </tr>
                         <tr>
                             <th>Ubicazione origine</th>

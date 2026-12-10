@@ -60,6 +60,11 @@
                                 <option value="SERVICE">SERVICE</option>
                             </select>
                             <div class="field-error" th:if="${#fields.hasErrors('itemType')}" th:errors="*{itemType}">Errore</div>
+                            <fieldset th:if="${formMode == 'create' and canConfigureLots}">
+                                <legend>Tracciabilità</legend>
+                                <label><input type="checkbox" th:field="*{trackLots}"/> Gestisci per lotto</label>
+                                <label><input type="checkbox" th:field="*{requireLotExpiration}"/> Scadenza lotto obbligatoria</label>
+                            </fieldset>
                         </div>
 
                         <div class="form-field">
@@ -128,13 +133,6 @@
                             <label class="checkbox-field">
                                 <input type="checkbox" th:field="*{active}"/>
                                 <span>Articolo attivo</span>
-                            </label>
-                        </div>
-
-                        <div class="form-field">
-                            <label class="checkbox-field">
-                                <input type="checkbox" th:field="*{trackStock}"/>
-                                <span>Gestisci stock</span>
                             </label>
                         </div>
                     </div>

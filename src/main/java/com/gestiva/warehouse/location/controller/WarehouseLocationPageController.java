@@ -442,6 +442,29 @@ public class WarehouseLocationPageController {
         return "redirect:/warehouse/locations";
     }
 
+    @PostMapping("/{locationId}/reactivate")
+    public String reactivate(
+            @org.springframework.web.bind.annotation.PathVariable Long locationId,
+            @RequestParam Long warehouseId,
+            RedirectAttributes redirect) {
+
+        Long companyId = companyContext.getCurrentCompanyIdOrNull();
+        if (companyId == null) {
+            redirect.addFlashAttribute("errorMessage", "Seleziona una società prima di riattivare ubicazioni.");
+            return "redirect:/company/select";
+        }
+
+        try {
+            locationService.reactivate(tenantContext.getCurrentTenantId(), companyId, warehouseId, locationId);
+            redirect.addFlashAttribute("successMessage", "Ubicazione riattivata correttamente.");
+        } catch (BusinessException ex) {
+            redirect.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+
+        redirect.addAttribute("warehouseId", warehouseId);
+        return "redirect:/warehouse/locations";
+    }
+
     @PostMapping
     public String create(
             @Valid @ModelAttribute("locationForm") WarehouseLocationForm form,

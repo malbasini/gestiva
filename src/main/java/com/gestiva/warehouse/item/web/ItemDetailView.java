@@ -1,5 +1,7 @@
 package com.gestiva.warehouse.item.web;
 
+import com.gestiva.warehouse.item.entity.InventoryTrackingType;
+
 public class ItemDetailView {
 
     private Long id;
@@ -15,6 +17,22 @@ public class ItemDetailView {
     private String formattedDefaultTaxPct;
     private String formattedStockBalance;
     private boolean stockManaged;
+    private InventoryTrackingType trackingType;
+
+    public void setTrackingType(InventoryTrackingType trackingType) {
+        this.trackingType = trackingType;
+    }
+
+    public String getTrackingLabel() {
+        if (!stockManaged || trackingType == null) {
+            return "—";
+        }
+        return switch (trackingType) {
+            case NONE -> "Nessuna";
+            case LOT -> "Lotti";
+            case SERIAL -> "Seriali";
+        };
+    }
 
     public String getFormattedStockBalance() {
         return formattedStockBalance;

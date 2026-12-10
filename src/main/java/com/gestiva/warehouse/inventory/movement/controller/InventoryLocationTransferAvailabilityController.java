@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -51,15 +53,35 @@ public class InventoryLocationTransferAvailabilityController {
         this.locationService = locationService;
     }
 
-    @GetMapping("/availability")
+    public Map<String, String> availability(
+            Long warehouseId, Long itemId, String sourceSelection) {
+        return availability(warehouseId, itemId, sourceSelection, null);
+    }
+
+    @GetMapping("/lots")
     @ResponseBody
     @Transactional(readOnly = true)
-    public Map<String, String> availability(
-            @RequestParam Long warehouseId,
-            @RequestParam Long itemId,
-            @RequestParam(name = "sourceLocationId", required = false)
-            String sourceSelection) {
+    public LotOptions lots(@RequestParam Long itemId) {
+        Long tenantId = requireProfessional();
+        companyContext.requireCurrentCompanyId();
+        String trackingType = jdbc.query("""
+                SELECT tracking_type FROM item
+                WHERE tenant_id = ? AND id = ? AND active = b'1' AND item_type = 'PRODUCT'
+                """, rs -> rs.next() ? rs.getString(1) : null, tenantId, itemId);
+        if (trackingType == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "Articolo non disponibile.");
+        }
+        List<LotOption> choices = "LOT".equals(trackingType) ? jdbc.query("""
+                SELECT id, lot_code, expiration_date FROM inventory_lot
+                WHERE tenant_id = ? AND item_id = ? AND active = b'1'
+                ORDER BY lot_code, id
+                """, (rs, row) -> new LotOption(rs.getLong("id"), rs.getString("lot_code"),
+                        rs.getObject("expiration_date", LocalDate.class)), tenantId, itemId)
+                : List.of();
+        return new LotOptions(trackingType, choices);
+    }
 
+    private Long requireProfessional() {
         Long tenantId = tenantContext.getCurrentTenantId();
 
         boolean professional = tenantId != null
@@ -74,7 +96,23 @@ public class InventoryLocationTransferAvailabilityController {
                     "Disponibilità FIFO riservata al piano Professional."
             );
         }
+        return tenantId;
+    }
 
+    public record LotOption(long id, String code, LocalDate expirationDate) {}
+    public record LotOptions(String trackingType, List<LotOption> lots) {}
+
+    @GetMapping("/availability")
+    @ResponseBody
+    @Transactional(readOnly = true)
+    public Map<String, String> availability(
+            @RequestParam Long warehouseId,
+            @RequestParam Long itemId,
+            @RequestParam(name = "sourceLocationId", required = false)
+            String sourceSelection,
+            @RequestParam(required = false) Long lotId) {
+
+        Long tenantId = requireProfessional();
         Long companyId = companyContext.requireCurrentCompanyId();
 
         if (warehouseId == null || warehouseId <= 0
@@ -107,6 +145,10 @@ public class InventoryLocationTransferAvailabilityController {
                     BAD_REQUEST,
                     "Magazzino non disponibile nella società attiva."
             );
+        }
+
+        if (lotId != null) {
+            return lotAvailability(tenantId, companyId, warehouseId, itemId, sourceLocationId, lotId);
         }
 
         if (sourceLocationId == null) {
@@ -169,6 +211,37 @@ public class InventoryLocationTransferAvailabilityController {
                 "availableQty",
                 available.toPlainString()
         );
+    }
+
+    private Map<String, String> lotAvailability(
+            Long tenantId, Long companyId, Long warehouseId, Long itemId,
+            Long sourceLocationId, Long lotId) {
+        if (sourceLocationId != null && locationService.findAll(tenantId, companyId, warehouseId)
+                .stream().noneMatch(location -> location.isActive()
+                        && sourceLocationId.equals(location.getId()))) {
+            throw new ResponseStatusException(BAD_REQUEST, "Ubicazione non disponibile nel magazzino.");
+        }
+
+        BigDecimal available = jdbc.query("""
+                SELECT COALESCE((
+                    SELECT SUM(l.remaining_qty)
+                    FROM inventory_layer l
+                    WHERE l.tenant_id = lot.tenant_id AND l.company_id = ?
+                      AND l.warehouse_id = ? AND l.item_id = lot.item_id
+                      AND l.lot_id = lot.id AND l.location_id <=> ?
+                      AND l.closed = b'0' AND l.remaining_qty > 0
+                ), 0)
+                FROM inventory_lot lot
+                JOIN item i ON i.id = lot.item_id AND i.tenant_id = lot.tenant_id
+                WHERE lot.tenant_id = ? AND lot.item_id = ? AND lot.id = ?
+                  AND lot.active = b'1' AND i.active = b'1' AND i.item_type = 'PRODUCT'
+                  AND i.tracking_type = 'LOT'
+                """, rs -> rs.next() ? rs.getBigDecimal(1) : null,
+                companyId, warehouseId, sourceLocationId, tenantId, itemId, lotId);
+        if (available == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "Lotto non disponibile per l'articolo.");
+        }
+        return Map.of("availableQty", available.toPlainString());
     }
 
     /**

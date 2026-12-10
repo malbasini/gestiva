@@ -52,6 +52,7 @@ public class InventoryAdjustmentService {
 
         Long warehouseId = form.getWarehouseId();
         Long itemId = form.getItemId();
+        Long lotId = form.getLotId();
 
         // Gestiva V2 - Rettifiche positive e negative
         // con isolamento FIFO per ubicazione.
@@ -119,25 +120,16 @@ public class InventoryAdjustmentService {
             movementType = "ADJUSTMENT_OUT";
             causalCode = "MANUAL_ADJUSTMENT_OUT";
 
-            // Il lock precede il controllo della disponibilità.
-            // Resta attivo fino alla fine della transazione.
-            warehouseRepository
-                    .findByTenantAndCompanyAndIdForUpdate(
-                            tenantId, companyId, warehouseId
-                    )
-                    .orElseThrow(() -> new BusinessException(
-                            "Magazzino non trovato nella società attiva."
-                    ));
-
-            inventoryAvailabilityService
-                    .validateAvailabilityByCompanyAndWarehouse(
-                            tenantId,
-                            companyId,
-                            warehouseId,
-                            itemId,
-                            locationId,
-                            quantity
-                    );
+            if (lotId == null) {
+                warehouseRepository
+                        .findByTenantAndCompanyAndIdForUpdate(tenantId, companyId, warehouseId)
+                        .orElseThrow(() -> new BusinessException(
+                                "Magazzino non trovato nella società attiva."
+                        ));
+                inventoryAvailabilityService.validateAvailabilityByCompanyAndWarehouse(
+                        tenantId, companyId, warehouseId, itemId, locationId, quantity
+                );
+            }
 
         } else {
 
@@ -146,25 +138,20 @@ public class InventoryAdjustmentService {
             );
         }
 
-        // Registrazione movimento V2 con società, magazzino e ubicazione.
-        Long movementId = inventoryMovementService.registerMovement(
-                tenantId,
-                companyId,
-                warehouseId,
-                locationId,
-                itemId,
-                form.getMovementDate(),
-                movementType,
-                causalCode,
-                quantity,
-                unitCost,
-                "MANUAL_INVENTORY",
-                null,
-                form.getNotes()
-        );
+        boolean inbound = "ADJUSTMENT_IN".equals(movementType);
+        Long movementId = lotId != null
+                ? inventoryMovementService.registerLotAdjustment(
+                        tenantId, companyId, warehouseId, locationId, itemId, lotId,
+                        form.getMovementDate(), inbound, quantity, unitCost, form.getNotes()
+                )
+                : inventoryMovementService.registerMovement(
+                        tenantId, companyId, warehouseId, locationId, itemId,
+                        form.getMovementDate(), movementType, causalCode, quantity,
+                        unitCost, "MANUAL_INVENTORY", null, form.getNotes()
+                );
 
         // Valorizzazione FIFO V2 nella stessa transazione.
-        if ("ADJUSTMENT_IN".equals(movementType)) {
+        if (inbound) {
 
             inventoryValuationService.applyInboundValuation(
                     tenantId,

@@ -14,6 +14,10 @@ public interface InventoryLayerRepository extends JpaRepository<InventoryLayer, 
 
     Optional<InventoryLayer> findByTenantIdAndId(Long tenantId, Long id);
 
+    boolean existsByTenantIdAndCompanyIdAndWarehouseIdAndRemainingQtyGreaterThan(
+            Long tenantId, Long companyId, Long warehouseId, BigDecimal minimum);
+
+
     List<InventoryLayer> findByTenantIdAndItemIdAndClosedFalseOrderByLayerDateAscIdAsc(Long tenantId, Long itemId);
 
     List<InventoryLayer> findByTenantIdAndItemIdAndClosedFalseOrderByLayerDateDescIdDesc(Long tenantId, Long itemId);

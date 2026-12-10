@@ -211,6 +211,7 @@ public class SecurityConfig {
                         ).hasAnyRole("ADMIN", "PURCHASING", "ACCOUNTING")
 
                         // magazzino
+                        .requestMatchers("/warehouse/warehouses", "/warehouse/warehouses/**").hasAnyRole("ADMIN", "WAREHOUSE")
                         .requestMatchers("/warehouse/locations", "/warehouse/locations/**").hasAnyRole("ADMIN", "WAREHOUSE")
                         .requestMatchers("/warehouse/uoms/**").hasAnyRole("ADMIN", "WAREHOUSE")
                         .requestMatchers("/items/*/uoms", "/items/*/uoms/**").hasAnyRole("ADMIN", "WAREHOUSE")

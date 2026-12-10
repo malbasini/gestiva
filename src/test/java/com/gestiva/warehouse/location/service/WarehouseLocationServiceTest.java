@@ -66,6 +66,12 @@ class WarehouseLocationServiceTest {
         )).thenReturn(Optional.of(warehouse));
     }
 
+    private void configureLockedWarehouse() {
+        when(warehouseRepository.findByTenantAndCompanyAndIdForUpdate(
+                TENANT_ID, COMPANY_ID, WAREHOUSE_ID
+        )).thenReturn(Optional.of(warehouse));
+    }
+
     private void configureParent() {
         when(locationRepository.findByTenantIdAndWarehouseIdAndId(
                 TENANT_ID, WAREHOUSE_ID, PARENT_ID
@@ -95,7 +101,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldSaveRootLocation() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
         configureSave();
 
         WarehouseLocation result = service.create(
@@ -121,7 +127,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldSaveChildLocation() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
         configureParent();
         configureSave();
 
@@ -180,7 +186,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectWarehouseFromAnotherCompany() {
 
-        when(warehouseRepository.findByTenantIdAndCompanyIdAndId(
+        when(warehouseRepository.findByTenantAndCompanyAndIdForUpdate(
                 TENANT_ID, COMPANY_ID, WAREHOUSE_ID
         )).thenReturn(Optional.empty());
 
@@ -198,7 +204,7 @@ class WarehouseLocationServiceTest {
     void create_shouldRejectInactiveWarehouse() {
 
         warehouse.setActive(false);
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -214,7 +220,7 @@ class WarehouseLocationServiceTest {
     void create_shouldRejectInactiveCompany() {
 
         company.setActive(false);
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -229,7 +235,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectBlankCode() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -242,7 +248,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectBlankName() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -255,7 +261,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectLongCode() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -268,7 +274,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectLongName() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -281,7 +287,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectLongBarcode() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         assertThrows(BusinessException.class, () ->
                 service.create(
@@ -294,7 +300,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectDuplicateCode() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         when(locationRepository.existsByTenantIdAndWarehouseIdAndCode(
                 TENANT_ID, WAREHOUSE_ID, "A"
@@ -313,7 +319,7 @@ class WarehouseLocationServiceTest {
     @Test
     void create_shouldRejectParentFromAnotherWarehouse() {
 
-        configureWarehouse();
+        configureLockedWarehouse();
 
         when(locationRepository.findByTenantIdAndWarehouseIdAndId(
                 TENANT_ID, WAREHOUSE_ID, PARENT_ID
@@ -333,7 +339,7 @@ class WarehouseLocationServiceTest {
     void create_shouldRejectInactiveParent() {
 
         parent.setActive(false);
-        configureWarehouse();
+        configureLockedWarehouse();
         configureParent();
 
         assertThrows(BusinessException.class, () ->
@@ -451,7 +457,7 @@ class WarehouseLocationServiceTest {
 
     @Test
     void updateMetadata_shouldUpdateFieldsAndPreserveIdentity() {
-        configureWarehouse();
+        configureLockedWarehouse();
         configureSave();
 
         WarehouseLocation location = createLocationFixture();
@@ -485,7 +491,7 @@ class WarehouseLocationServiceTest {
 
     @Test
     void updateMetadata_shouldClearBlankBarcode() {
-        configureWarehouse();
+        configureLockedWarehouse();
         configureSave();
 
         WarehouseLocation location = createLocationFixture();
@@ -508,7 +514,7 @@ class WarehouseLocationServiceTest {
 
     @Test
     void updateMetadata_shouldRejectBlankNameWithoutSaving() {
-        configureWarehouse();
+        configureLockedWarehouse();
 
         WarehouseLocation location = createLocationFixture();
 
@@ -529,7 +535,7 @@ class WarehouseLocationServiceTest {
 
     @Test
     void updateMetadata_shouldRejectLongNameWithoutSaving() {
-        configureWarehouse();
+        configureLockedWarehouse();
 
         WarehouseLocation location = createLocationFixture();
 
@@ -550,7 +556,7 @@ class WarehouseLocationServiceTest {
 
     @Test
     void updateMetadata_shouldRejectLongBarcodeWithoutSaving() {
-        configureWarehouse();
+        configureLockedWarehouse();
 
         WarehouseLocation location = createLocationFixture();
 
@@ -572,7 +578,7 @@ class WarehouseLocationServiceTest {
 
     @Test
     void updateMetadata_shouldRejectNullTypeWithoutSaving() {
-        configureWarehouse();
+        configureLockedWarehouse();
 
         WarehouseLocation location = createLocationFixture();
 
@@ -601,7 +607,7 @@ class WarehouseLocationServiceTest {
                 )
         );
 
-        verify(warehouseRepository).findByTenantIdAndCompanyIdAndId(
+        verify(warehouseRepository).findByTenantAndCompanyAndIdForUpdate(
                 TENANT_ID, 999L, WAREHOUSE_ID
         );
 
