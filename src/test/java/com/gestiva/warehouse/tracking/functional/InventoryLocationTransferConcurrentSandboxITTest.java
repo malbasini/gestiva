@@ -322,7 +322,8 @@ class InventoryLocationTransferConcurrentSandboxITTest {
             Scenario scenario,
             long connectionA,
             long connectionB,
-            long warehouseId) {
+            String table,
+            long recordId) {
 
         assertDistinct(connectionA, connectionB);
 
@@ -370,8 +371,8 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                                   AND b.PROCESSLIST_ID=?
                                   AND rl.OBJECT_SCHEMA=DATABASE()
                                   AND bl.OBJECT_SCHEMA=DATABASE()
-                                  AND rl.OBJECT_NAME='warehouse'
-                                  AND bl.OBJECT_NAME='warehouse'
+                                  AND rl.OBJECT_NAME=?
+                                  AND bl.OBJECT_NAME=?
                                   AND rl.INDEX_NAME='PRIMARY'
                                   AND bl.INDEX_NAME='PRIMARY'
                                   AND rl.LOCK_TYPE='RECORD'
@@ -383,8 +384,10 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                                 """,
                                 connectionB,
                                 connectionA,
-                                Long.toString(warehouseId),
-                                Long.toString(warehouseId)
+                                table,
+                                table,
+                                Long.toString(recordId),
+                                Long.toString(recordId)
                         );
 
                         if (waits > 0) {
@@ -393,8 +396,8 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                                     "PHYSICAL_LOCK_WAIT_OBSERVED",
                                     connectionB + "->"
                                             + connectionA
-                                            + ":warehouse:"
-                                            + warehouseId
+                                            + ":" + table + ":"
+                                            + recordId
                                             + ":observer:"
                                             + observer
                             );
@@ -420,8 +423,8 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                     }
 
                     throw new AssertionError(
-                            "No matching physical warehouse "
-                                    + "lock wait was observed"
+                            "No matching physical lock wait was observed for "
+                                    + table + ".PRIMARY id=" + recordId
                     );
                 }
         );
@@ -632,20 +635,13 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                     connectionB.get()
             );
 
-            long observer =
-                    crossWarehouse
-                            ? observeUniqueKeyWait(
-                                    scenario,
-                                    connectionA.get(),
-                                    connectionB.get(),
-                                    first
-                            )
-                            : observePhysicalWait(
-                                    scenario,
-                                    connectionA.get(),
-                                    connectionB.get(),
-                                    first.warehouse()
-                            );
+            long observer = observePhysicalWait(
+                    scenario,
+                    connectionA.get(),
+                    connectionB.get(),
+                    crossWarehouse ? "inventory_lot" : "warehouse",
+                    crossWarehouse ? Objects.requireNonNull(first.lot()) : first.warehouse()
+            );
 
             assertFalse(
                     futureA.isDone(),
@@ -877,8 +873,10 @@ class InventoryLocationTransferConcurrentSandboxITTest {
                     if (expectedB
                             == ExpectedB.INSUFFICIENT_STOCK) {
 
-                        assertTrue(
-                                message.contains("insufficiente"),
+                        assertEquals(
+                                "strati fifo insufficienti "
+                                        + "nell'ubicazione di origine.",
+                                message,
                                 "Wrong insufficient-stock reason: "
                                         + message
                         );
@@ -2115,197 +2113,6 @@ class InventoryLocationTransferConcurrentSandboxITTest {
         });
     }
 
-
-    /**
-     * Observe the physical unique-index dependency
-     * for the exact tenant/company/operation key.
-     *
-     * A warehouse PRIMARY lock does not satisfy this
-     * observer. Both worker connection identities
-     * must match the actual InnoDB lock dependency.
-     */
-    private long observeUniqueKeyWait(
-            Scenario scenario,
-            long connectionA,
-            long connectionB,
-            Context context) {
-
-        assertDistinct(connectionA, connectionB);
-
-        var observed = tx.execute(
-                READ_ONLY,
-                scope -> {
-
-                    long observer =
-                            scope.connectionId();
-
-                    assertDistinct(observer, connectionA);
-
-                    assertDistinct(observer, connectionB);
-
-                    long deadline =
-                            System.nanoTime()
-                                    + TimeUnit.SECONDS.toNanos(8);
-
-                    while (System.nanoTime() < deadline) {
-
-                        List<Map<String, Object>> waits =
-                                jdbc.queryForList("""
-                                    SELECT rl.LOCK_DATA AS requested_data,
-                                           bl.LOCK_DATA AS blocking_data,
-                                           rl.LOCK_MODE AS requested_mode,
-                                           bl.LOCK_MODE AS blocking_mode
-                                    FROM performance_schema.data_lock_waits w
-                                    JOIN performance_schema.threads r
-                                      ON r.THREAD_ID=w.REQUESTING_THREAD_ID
-                                    JOIN performance_schema.threads b
-                                      ON b.THREAD_ID=w.BLOCKING_THREAD_ID
-                                    JOIN performance_schema.data_locks rl
-                                      ON rl.ENGINE=w.ENGINE
-                                     AND rl.ENGINE_LOCK_ID=
-                                         w.REQUESTING_ENGINE_LOCK_ID
-                                    JOIN performance_schema.data_locks bl
-                                      ON bl.ENGINE=w.ENGINE
-                                     AND bl.ENGINE_LOCK_ID=
-                                         w.BLOCKING_ENGINE_LOCK_ID
-                                    WHERE r.PROCESSLIST_ID=?
-                                      AND b.PROCESSLIST_ID=?
-                                      AND rl.OBJECT_SCHEMA=DATABASE()
-                                      AND bl.OBJECT_SCHEMA=DATABASE()
-                                      AND rl.OBJECT_NAME=
-                                          'inventory_location_transfer'
-                                      AND bl.OBJECT_NAME=
-                                          'inventory_location_transfer'
-                                      AND rl.INDEX_NAME=
-                                          'uk_location_transfer_operation'
-                                      AND bl.INDEX_NAME=
-                                          'uk_location_transfer_operation'
-                                      AND rl.LOCK_TYPE='RECORD'
-                                      AND bl.LOCK_TYPE='RECORD'
-                                      AND rl.LOCK_STATUS='WAITING'
-                                      AND bl.LOCK_STATUS='GRANTED'
-                                    """,
-                                    connectionB,
-                                    connectionA
-                                );
-
-                        for (Map<String, Object> wait : waits) {
-
-                            String requested = Objects.toString(
-                                    wait.get("requested_data"),
-                                    ""
-                            );
-
-                            String blocking = Objects.toString(
-                                    wait.get("blocking_data"),
-                                    ""
-                            );
-
-                            if (!matchesOperationLockData(
-                                    requested,
-                                    context
-                            ) || !matchesOperationLockData(
-                                    blocking,
-                                    context
-                            )) {
-
-                                continue;
-                            }
-
-                            scenario.journal().event(
-                                    "PHYSICAL_UNIQUE_KEY_WAIT_OBSERVED",
-                                    connectionB + "->"
-                                            + connectionA
-                                            + ":observer:"
-                                            + observer
-                            );
-
-                            scenario.journal().event(
-                                    "UNIQUE_KEY_REQUESTED_LOCK_DATA",
-                                    requested
-                            );
-
-                            scenario.journal().event(
-                                    "UNIQUE_KEY_BLOCKING_LOCK_DATA",
-                                    blocking
-                            );
-
-                            scenario.journal().event(
-                                    "UNIQUE_KEY_REQUESTED_LOCK_MODE",
-                                    Objects.toString(
-                                            wait.get("requested_mode")
-                                    )
-                            );
-
-                            scenario.journal().event(
-                                    "UNIQUE_KEY_BLOCKING_LOCK_MODE",
-                                    Objects.toString(
-                                            wait.get("blocking_mode")
-                                    )
-                            );
-
-                            return observer;
-                        }
-
-                        if (Thread.currentThread().isInterrupted()) {
-
-                            throw new IllegalStateException(
-                                    "Unique-key observer interrupted"
-                            );
-                        }
-
-                        LockSupport.parkNanos(
-                                TimeUnit.MILLISECONDS.toNanos(25)
-                        );
-                    }
-
-                    throw new AssertionError(
-                            "No matching physical unique-index "
-                                    + "lock wait was observed"
-                    );
-                }
-        );
-
-        assertTrue(observed.rolledBack());
-
-        assertEquals(0, observed.beforeCommitCalls());
-
-        assertEquals(0, observed.afterCommitCalls());
-
-        scenario.journal().event(
-                "UNIQUE_KEY_OBSERVER_ISOLATION",
-                observed.isolation()
-        );
-
-        return observed.value();
-    }
-
-    /**
-     * InnoDB secondary-index LOCK_DATA normally
-     * includes indexed columns and the primary key.
-     *
-     * The exact runtime representation must be
-     * verified during dedicated physical preflight.
-     */
-    private static boolean matchesOperationLockData(
-            String data,
-            Context context) {
-
-        String prefix =
-                context.tenant()
-                        + "\\s*,\\s*"
-                        + context.company()
-                        + "\\s*,\\s*'?"
-                        + java.util.regex.Pattern.quote(
-                                context.key()
-                        )
-                        + "'?";
-
-        return data.matches(
-                "^\\s*" + prefix
-                        + "(?:\\s*,\\s*[0-9]+)?\\s*$"
-        );
-    }
 
     private static String classifyCrossWarehouseRejection(
             RuntimeException failure) {

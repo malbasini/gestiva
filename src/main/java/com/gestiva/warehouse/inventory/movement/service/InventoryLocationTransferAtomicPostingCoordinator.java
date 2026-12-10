@@ -1,6 +1,7 @@
 package com.gestiva.warehouse.inventory.movement.service;
 
 import com.gestiva.common.exception.BusinessException;
+import com.gestiva.warehouse.inventory.movement.entity.InventoryLocationTransfer;
 import com.gestiva.warehouse.location.repository.WarehouseRepository;
 import com.gestiva.warehouse.inventory.movement.repository.InventoryLocationTransferRepository;
 import com.gestiva.warehouse.inventory.movement.repository.InventoryLocationTransferAllocationRepository;
@@ -9,8 +10,11 @@ import com.gestiva.warehouse.inventory.valuation.repository.InventoryLayerConsum
 import com.gestiva.warehouse.inventory.valuation.service.InventoryValuationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -42,6 +46,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
     private final InventoryLocationTransferPostedEvidenceService postedEvidenceService;
     private final InventoryLocationTransferAtomicPostingWriter postingWriter;
     private final InventoryLocationTransferTrackingValidator trackingValidator;
+    private final TransactionTemplate committedReplayRead;
 
     /**
      * Compatibilità con i test esistenti.
@@ -127,7 +132,6 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
         );
     }
 
-    @Autowired
     public InventoryLocationTransferAtomicPostingCoordinator(
             WarehouseRepository warehouseRepository,
             InventoryLocationTransferRepository transferRepository,
@@ -139,6 +143,34 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
             InventoryLocationTransferPostedEvidenceService postedEvidenceService,
             InventoryLocationTransferAtomicPostingWriter postingWriter,
             InventoryLocationTransferTrackingValidator trackingValidator) {
+        this(
+                warehouseRepository,
+                transferRepository,
+                allocationRepository,
+                layerRepository,
+                consumptionRepository,
+                movementService,
+                valuationService,
+                postedEvidenceService,
+                postingWriter,
+                trackingValidator,
+                null
+        );
+    }
+
+    @Autowired
+    public InventoryLocationTransferAtomicPostingCoordinator(
+            WarehouseRepository warehouseRepository,
+            InventoryLocationTransferRepository transferRepository,
+            InventoryLocationTransferAllocationRepository allocationRepository,
+            InventoryLayerRepository layerRepository,
+            InventoryLayerConsumptionRepository consumptionRepository,
+            InventoryMovementService movementService,
+            InventoryValuationService valuationService,
+            InventoryLocationTransferPostedEvidenceService postedEvidenceService,
+            InventoryLocationTransferAtomicPostingWriter postingWriter,
+            InventoryLocationTransferTrackingValidator trackingValidator,
+            PlatformTransactionManager transactionManager) {
 
         this.warehouseRepository = java.util.Objects.requireNonNull(
                 warehouseRepository, "warehouseRepository"
@@ -165,6 +197,19 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
         this.postedEvidenceService = postedEvidenceService;
         this.postingWriter = postingWriter;
         this.trackingValidator = trackingValidator;
+
+        if (transactionManager == null) {
+            committedReplayRead = null;
+        } else {
+            committedReplayRead = new TransactionTemplate(transactionManager);
+            committedReplayRead.setPropagationBehavior(
+                    TransactionDefinition.PROPAGATION_REQUIRES_NEW
+            );
+            committedReplayRead.setIsolationLevel(
+                    TransactionDefinition.ISOLATION_REPEATABLE_READ
+            );
+            committedReplayRead.setReadOnly(true);
+        }
     }
 
     /**
@@ -300,62 +345,10 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
         // Un record esistente non può essere restituito
         // senza verificare stato e parametri della richiesta.
         if (existingTransfer.isPresent()) {
-            var existing = existingTransfer.get();
-
-            // Prima confronta il contenuto della richiesta.
-            InventoryLocationTransferIdempotencyVerifier.verifySameRequest(
-                    existing,
-                    tenantId,
-                    companyId,
-                    warehouseId,
-                    itemId,
-                    lotId,
-                    sourceLocationId,
-                    targetLocationId,
-                    quantity,
-                    movementDate
+            return verifiedReplayId(
+                    existingTransfer.get(), tenantId, companyId, warehouseId, itemId,
+                    lotId, sourceLocationId, targetLocationId, quantity, movementDate
             );
-
-            // Poi verifica lo stato strutturale del posting.
-            InventoryLocationTransferPostingStateVerifier.verifyPostedState(
-                    existing
-            );
-
-            // Il costruttore legacy è fail-closed.
-            if (postedEvidenceService == null) {
-                throw new BusinessException(
-                        "Riutilizzo del trasferimento POSTED "
-                        + "non ancora abilitato."
-                );
-            }
-
-            // OBS-08: replay LOT subordinato alle evidenze V14.
-
-            // Recupero tenant/company scoped e riconciliazione
-            // completa delle evidenze FIFO persistite.
-            postedEvidenceService.verifyPostedCompleteness(existing);
-
-            // Le istanze legacy restano fail-closed,
-            // anche dopo la verifica delle evidenze.
-            if (postingWriter == null) {
-                throw new BusinessException(
-                        "Riutilizzo del trasferimento POSTED "
-                        + "non ancora abilitato."
-                );
-            }
-
-            // Un ID mancante o non positivo non può
-            // essere restituito come risultato idempotente.
-            Long existingId = existing.getId();
-            if (existingId == null || existingId <= 0) {
-                throw new BusinessException(
-                        "Il trasferimento POSTED non ha un ID valido."
-                );
-            }
-
-            // Nessuna nuova scrittura FIFO: restituisce
-            // esclusivamente il trasferimento verificato.
-            return existingId;
         }
 
         // Le istanze legacy rimangono fail-closed.
@@ -379,6 +372,23 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 lotId
         );
 
+        // Il lock del lotto può aver atteso un posting concorrente. Le
+        // letture iniziali della transazione conservano lo snapshot precedente.
+        if (lotId != null && committedReplayRead != null) {
+            Long committedId = committedReplayRead.execute(status ->
+                    transferRepository.findByTenantIdAndCompanyIdAndOperationKey(
+                            tenantId, companyId, operationKey
+                    ).map(existing -> verifiedReplayId(
+                            existing, tenantId, companyId, warehouseId, itemId,
+                            lotId, sourceLocationId, targetLocationId, quantity, movementDate
+                    )).orElse(null)
+            );
+
+            if (committedId != null) {
+                return committedId;
+            }
+        }
+
         // OBS-08: posting NONE e LOT con validazione V14.
 
         // Solo integrazione interna: i servizi pubblici
@@ -397,5 +407,73 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
                 notes,
                 operationKey
         );
+    }
+
+    private Long verifiedReplayId(
+            InventoryLocationTransfer existing,
+            Long tenantId,
+            Long companyId,
+            Long warehouseId,
+            Long itemId,
+            Long lotId,
+            Long sourceLocationId,
+            Long targetLocationId,
+            BigDecimal quantity,
+            LocalDate movementDate) {
+
+        // Prima confronta il contenuto della richiesta.
+        InventoryLocationTransferIdempotencyVerifier.verifySameRequest(
+                existing,
+                tenantId,
+                companyId,
+                warehouseId,
+                itemId,
+                lotId,
+                sourceLocationId,
+                targetLocationId,
+                quantity,
+                movementDate
+        );
+
+        // Poi verifica lo stato strutturale del posting.
+        InventoryLocationTransferPostingStateVerifier.verifyPostedState(
+                existing
+        );
+
+        // Il costruttore legacy è fail-closed.
+        if (postedEvidenceService == null) {
+            throw new BusinessException(
+                    "Riutilizzo del trasferimento POSTED "
+                    + "non ancora abilitato."
+            );
+        }
+
+        // OBS-08: replay LOT subordinato alle evidenze V14.
+
+        // Recupero tenant/company scoped e riconciliazione
+        // completa delle evidenze FIFO persistite.
+        postedEvidenceService.verifyPostedCompleteness(existing);
+
+        // Le istanze legacy restano fail-closed,
+        // anche dopo la verifica delle evidenze.
+        if (postingWriter == null) {
+            throw new BusinessException(
+                    "Riutilizzo del trasferimento POSTED "
+                    + "non ancora abilitato."
+            );
+        }
+
+        // Un ID mancante o non positivo non può
+        // essere restituito come risultato idempotente.
+        Long existingId = existing.getId();
+        if (existingId == null || existingId <= 0) {
+            throw new BusinessException(
+                    "Il trasferimento POSTED non ha un ID valido."
+            );
+        }
+
+        // Nessuna nuova scrittura FIFO: restituisce
+        // esclusivamente il trasferimento verificato.
+        return existingId;
     }
 }

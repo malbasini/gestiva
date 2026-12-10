@@ -11,6 +11,7 @@ import com.gestiva.warehouse.inventory.valuation.service.InventoryValuationServi
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
@@ -140,16 +141,27 @@ class InventoryLocationTransferAtomicPostingSafetyTest {
     }
 
     @Test
-    void disabledCoordinatorMustNotHoldPersistenceDependencies() {
+    void disabledCoordinatorMustNotHoldPersistenceDependencies()
+            throws NoSuchFieldException {
 
         var fields =
                 InventoryLocationTransferAtomicPostingCoordinator.class
                         .getDeclaredFields();
 
         assertEquals(
-                10,
+                11,
                 fields.length,
                 "STOP-AOU-NUMERO-DIPENDENZE-NON-CONFORME"
+        );
+
+        var committedReplayRead =
+                InventoryLocationTransferAtomicPostingCoordinator.class
+                        .getDeclaredField("committedReplayRead");
+
+        assertEquals(
+                TransactionTemplate.class,
+                committedReplayRead.getType(),
+                "STOP-V14-COMMITTED-REPLAY-READ-NON-CONFORME"
         );
 
         // V14: verificare esplicitamente la nuova

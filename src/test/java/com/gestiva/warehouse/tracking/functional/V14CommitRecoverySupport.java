@@ -907,6 +907,28 @@ final class V14CommitRecoverySupport {
     }
 
 
+    private static void requireReconciledRecoveryPlan(
+            List<String> records,
+            String approvedDigest,
+            int reconciledRows) {
+
+        validateSemanticHistory(records);
+
+        require(
+                records.size() >= 2
+                        && records.get(records.size() - 2).equals(
+                                "RECOVERY_PLAN_ACQUIRED\t"
+                                        + approvedDigest
+                        )
+                        && records.getLast().equals(
+                                "RECONCILED_ROWS\t"
+                                        + reconciledRows
+                        ),
+                "Approved recovery plan must immediately precede reconciliation"
+        );
+    }
+
+
     private static void validatePayload(
             long sequence,
             String payload) {
@@ -2122,9 +2144,10 @@ final class V14CommitRecoverySupport {
                 "Approved recovery plan no longer matches"
         );
 
-        requireAcquiredRecoveryPlan(
-                journal,
-                approvedDigest
+        requireReconciledRecoveryPlan(
+                journal.lines(),
+                approvedDigest,
+                expected.totalRows()
         );
 
         journal.event(
