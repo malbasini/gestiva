@@ -5,6 +5,10 @@ import com.gestiva.common.exception.NotFoundException;
 import com.gestiva.crm.contact.repository.CustomerRepository;
 import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.logistics.ddt.repository.DeliveryNoteLineRepository;
+import com.gestiva.logistics.ddt.repository.DeliveryNoteLineLotRepository;
+import com.gestiva.warehouse.tracking.entity.InventoryLot;
+import com.gestiva.warehouse.tracking.repository.InventoryLotRepository;
+import java.util.stream.Collectors;
 import com.gestiva.logistics.ddt.repository.DeliveryNoteRepository;
 import com.gestiva.sales.order.repository.SalesOrderRepository;
 import org.springframework.stereotype.Service;
@@ -20,6 +24,8 @@ public class DeliveryNoteDetailWebService {
 
     private final DeliveryNoteRepository deliveryNoteRepository;
     private final DeliveryNoteLineRepository deliveryNoteLineRepository;
+    private final DeliveryNoteLineLotRepository deliveryNoteLineLotRepository;
+    private final InventoryLotRepository inventoryLotRepository;
     private final CustomerRepository customerRepository;
     private final InvoiceRepository invoiceRepository;
     private final CompanyContext companyContext;
@@ -28,6 +34,8 @@ public class DeliveryNoteDetailWebService {
     public DeliveryNoteDetailWebService(
             DeliveryNoteRepository deliveryNoteRepository,
             DeliveryNoteLineRepository deliveryNoteLineRepository,
+            DeliveryNoteLineLotRepository deliveryNoteLineLotRepository,
+            InventoryLotRepository inventoryLotRepository,
             CustomerRepository customerRepository,
             InvoiceRepository invoiceRepository,
             CompanyContext companyContext,
@@ -35,6 +43,8 @@ public class DeliveryNoteDetailWebService {
 
         this.deliveryNoteRepository = deliveryNoteRepository;
         this.deliveryNoteLineRepository = deliveryNoteLineRepository;
+        this.deliveryNoteLineLotRepository = deliveryNoteLineLotRepository;
+        this.inventoryLotRepository = inventoryLotRepository;
         this.customerRepository = customerRepository;
         this.invoiceRepository = invoiceRepository;
         this.companyContext = companyContext;
@@ -113,6 +123,13 @@ public class DeliveryNoteDetailWebService {
             DeliveryNoteDetailLineView l = new DeliveryNoteDetailLineView();
             l.setLineNo(line.getLineNo());
             l.setDescription(line.getDescription());
+            l.setLotCodes(deliveryNoteLineLotRepository.findAllocationsByDeliveryLine(tenantId, companyId, line.getId())
+                    .stream()
+                    .map(allocation -> inventoryLotRepository.findByTenantIdAndItemIdAndId(
+                                    tenantId, allocation.getItemId(), allocation.getLotId())
+                            .map(InventoryLot::getLotCode)
+                            .orElse(String.valueOf(allocation.getLotId())))
+                    .collect(Collectors.joining(", ")));
             l.setFormattedQuantity(PdfFormatUtils.formatDecimalTrimmed(line.getQuantity(),2));
             l.setUnitOfMeasure(line.getUnitOfMeasure());
             l.setFormattedUnitPrice(PdfFormatUtils.formatMoney(line.getUnitPrice()));

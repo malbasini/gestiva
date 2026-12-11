@@ -3,6 +3,8 @@ package com.gestiva.logistics.ddt.controller;
 import com.gestiva.common.exception.BusinessException;
 import com.gestiva.logistics.ddt.service.DeliveryNoteService;
 import com.gestiva.security.usercontext.TenantContext;
+import com.gestiva.warehouse.inventory.movement.web.DocumentLotSelection;
+import org.springframework.util.MultiValueMap;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -28,11 +30,10 @@ public class DeliveryNoteCreationPageController {
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long warehouseId,
             @RequestParam(required = false) Long locationId,
+            @RequestParam MultiValueMap<String, String> parameters,
             RedirectAttributes redirectAttributes) {
 
-        Long resolvedTenantId = tenantId != null
-                ? tenantId
-                : tenantContext.getCurrentTenantId();
+        Long resolvedTenantId = tenantContext.getCurrentTenantId();
 
         try {
             if (warehouseId == null) {
@@ -46,7 +47,8 @@ public class DeliveryNoteCreationPageController {
                     resolvedTenantId,
                     id,
                     warehouseId,
-                    locationId
+                    locationId,
+                    DocumentLotSelection.fromParameters(parameters)
             );
             redirectAttributes.addFlashAttribute(
                     "successMessage",

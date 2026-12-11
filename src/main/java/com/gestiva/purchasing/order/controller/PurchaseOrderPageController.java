@@ -1,6 +1,10 @@
 package com.gestiva.purchasing.order.controller;
 
+import com.gestiva.purchasing.order.repository.PurchaseOrderLineRepository;
 import com.gestiva.purchasing.order.web.PurchaseOrderForm;
+import com.gestiva.warehouse.item.entity.InventoryTrackingType;
+import com.gestiva.warehouse.item.repository.ItemRepository;
+import com.gestiva.warehouse.tracking.service.InventoryLotService;
 import com.gestiva.purchasing.order.web.PurchaseOrderWebService;
 import com.gestiva.purchasing.supplier.web.SupplierWebService;
 import com.gestiva.security.usercontext.TenantContext;
@@ -28,6 +32,9 @@ public class PurchaseOrderPageController {
     private final WarehouseService warehouseService;
     private final WarehouseLocationService warehouseLocationService;
     private final CompanyContext companyContext;
+    private final PurchaseOrderLineRepository orderLineRepository;
+    private final ItemRepository itemRepository;
+    private final InventoryLotService lotService;
 
     public PurchaseOrderPageController(PurchaseOrderWebService purchaseOrderWebService,
                                        SupplierWebService supplierWebService,
@@ -35,7 +42,10 @@ public class PurchaseOrderPageController {
                                        TenantContext tenantContext,
                                        WarehouseService warehouseService,
                                        WarehouseLocationService warehouseLocationService,
-                                       CompanyContext companyContext) {
+                                       CompanyContext companyContext,
+                                       PurchaseOrderLineRepository orderLineRepository,
+                                       ItemRepository itemRepository,
+                                       InventoryLotService lotService) {
         this.purchaseOrderWebService = purchaseOrderWebService;
         this.supplierWebService = supplierWebService;
         this.itemWebService = itemWebService;
@@ -43,12 +53,23 @@ public class PurchaseOrderPageController {
         this.warehouseService = warehouseService;
         this.warehouseLocationService = warehouseLocationService;
         this.companyContext = companyContext;
+        this.orderLineRepository = orderLineRepository;
+        this.itemRepository = itemRepository;
+        this.lotService = lotService;
     }
 
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id, Model model) {
         Long tenantId = tenantContext.getCurrentTenantId();
-        model.addAttribute("purchaseOrder", purchaseOrderWebService.getDetail(tenantId, id));
+        var order = purchaseOrderWebService.getDetail(tenantId, id);
+        model.addAttribute("purchaseOrder", order);
+        if (order.isCanReceiveGoods() || order.isCanReceivePartialGoods()) {
+            List<ReceiptLotRow> lotRows = receiptLotRows(tenantId, id);
+            model.addAttribute("receiptLotRows", lotRows);
+            if (!lotRows.isEmpty()) {
+                order.setCanReceivePartialGoods(false);
+            }
+        }
 
         // Gestiva V2 - Magazzini attivi della società corrente.
         Long companyId = companyContext.requireCurrentCompanyId();
@@ -83,6 +104,27 @@ public class PurchaseOrderPageController {
         model.addAttribute("activeMenu", "purchaseOrders");
         return "purchasing/order/purchase-order-detail";
     }
+
+    private List<ReceiptLotRow> receiptLotRows(Long tenantId, Long orderId) {
+        List<ReceiptLotRow> result = new ArrayList<>();
+        for (var line : orderLineRepository.findByTenantIdAndPurchaseOrderIdOrderByLineNoAsc(tenantId, orderId)) {
+            if (line.getItemId() == null) {
+                continue;
+            }
+
+            var item = itemRepository.findByTenantIdAndId(tenantId, line.getItemId()).orElse(null);
+            if (item != null && item.isTrackStock() && item.getTrackingType() == InventoryTrackingType.LOT) {
+                var choices = lotService.findActive(tenantId, item.getId()).stream()
+                        .map(lot -> new LotOption(lot.getId(), lot.getLotCode()))
+                        .toList();
+                result.add(new ReceiptLotRow(line.getId(), line.getLineNo(), item.getCode(), choices));
+            }
+        }
+        return result;
+    }
+
+    public record ReceiptLotRow(Long lineId, int lineNo, String itemCode, List<LotOption> choices) {}
+    public record LotOption(Long id, String code) {}
 
     @GetMapping("/new")
     public String createForm(Model model) {

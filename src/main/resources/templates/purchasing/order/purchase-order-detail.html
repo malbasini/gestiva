@@ -233,6 +233,20 @@
             </div>
           </div>
 
+          <div class="mb-3" th:each="lotRow : ${receiptLotRows}">
+            <label class="form-label"
+                   th:for="|lot_${lotRow.lineId}|"
+                   th:text="|${lotRow.itemCode} · Riga ${lotRow.lineNo} · Lotto|">Lotto</label>
+            <select class="form-select" th:id="|lot_${lotRow.lineId}|"
+                    th:name="|lot_${lotRow.lineId}|" required>
+              <option value="">Seleziona un lotto attivo</option>
+              <option th:each="lot : ${lotRow.choices}" th:value="${lot.id}" th:text="${lot.code}"></option>
+            </select>
+            <div class="form-text" th:if="${#lists.isEmpty(lotRow.choices)}">
+              Crea un lotto attivo nella scheda dell’articolo per ricevere questa riga.
+            </div>
+          </div>
+
           <div class="alert alert-warning"
                th:if="${#lists.isEmpty(warehouseOptions)}">
             Non sono disponibili magazzini attivi

@@ -1,6 +1,10 @@
 package com.gestiva.sales.order.repository;
 
 import com.gestiva.sales.order.entity.SalesOrder;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.List;
@@ -28,6 +32,11 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long>, J
             Long companyId,
             Long id
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from SalesOrder o where o.tenantId = :tenantId and o.companyId = :companyId and o.id = :id")
+    Optional<SalesOrder> findLockedByTenantIdAndCompanyIdAndId(
+            @Param("tenantId") Long tenantId, @Param("companyId") Long companyId, @Param("id") Long id);
 
     boolean existsByTenantIdAndCompanyIdAndQuoteId(
             Long tenantId,

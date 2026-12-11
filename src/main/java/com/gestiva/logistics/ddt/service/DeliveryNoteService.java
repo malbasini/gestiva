@@ -16,11 +16,13 @@ import com.gestiva.sales.order.repository.SalesOrderLineRepository;
 import com.gestiva.sales.order.repository.SalesOrderRepository;
 import com.gestiva.settings.sequence.service.DocumentSequenceService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import com.gestiva.security.company.context.CompanyContext;
 import com.gestiva.warehouse.inventory.movement.service.InventoryLocationValidationService;
 import com.gestiva.warehouse.item.entity.Item;
@@ -79,11 +81,18 @@ public class DeliveryNoteService {
         return companyId;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DeliveryNoteResponse createFromSalesOrder(
             Long tenantId,
             Long salesOrderId,
             Long warehouseId,
             Long locationId) {
+        return createFromSalesOrder(tenantId, salesOrderId, warehouseId, locationId, Map.of());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public DeliveryNoteResponse createFromSalesOrder(Long tenantId, Long salesOrderId, Long warehouseId,
+                                                     Long locationId, Map<Long, Long> lotsByOrderLine) {
 
         Long companyId = requireCompanyId();
 
@@ -95,7 +104,7 @@ public class DeliveryNoteService {
         );
 
         SalesOrder order = salesOrderRepository
-                .findByTenantIdAndCompanyIdAndId(
+                .findLockedByTenantIdAndCompanyIdAndId(
                         tenantId,
                         companyId,
                         salesOrderId
@@ -222,11 +231,13 @@ public class DeliveryNoteService {
             line.setItemId(orderLine.getItemId());
             deliveryNoteLineRepository.save(line);
         }
-        inventoryDocumentPostingService.postSalesDeliveryFromDeliveryNoteV2(
-                tenantId,
-                companyId,
-                savedNote.getId()
-        );
+        if (lotsByOrderLine.isEmpty()) {
+            inventoryDocumentPostingService.postSalesDeliveryFromDeliveryNoteV2(
+                    tenantId, companyId, savedNote.getId());
+        } else {
+            inventoryDocumentPostingService.postSalesDeliveryFromDeliveryNoteV2(
+                    tenantId, companyId, savedNote.getId(), lotsByOrderLine);
+        }
         return toResponse(savedNote);
     }
 

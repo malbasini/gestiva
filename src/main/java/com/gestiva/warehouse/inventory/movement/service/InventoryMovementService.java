@@ -97,6 +97,36 @@ public class InventoryMovementService {
         );
     }
 
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Long registerPurchaseReceiptLotMovement(
+            Long tenantId, Long companyId, Long warehouseId, Long locationId,
+            Long itemId, Long lotId, LocalDate movementDate, BigDecimal quantity,
+            BigDecimal unitCost, Long receiptId, String notes) {
+
+        if (receiptId == null || receiptId <= 0 || lotId == null || lotId <= 0) {
+            throw new BusinessException("Ricevimento o lotto non valido.");
+        }
+        return registerMovementInternal(
+                tenantId, companyId, warehouseId, locationId, itemId, lotId,
+                movementDate, "IN", "PURCHASE_RECEIPT", quantity, unitCost, "GOODS_RECEIPT", receiptId, notes, false
+        );
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Long registerDeliveryNoteLotMovement(
+            Long tenantId, Long companyId, Long warehouseId, Long locationId,
+            Long itemId, Long lotId, LocalDate movementDate, BigDecimal quantity,
+            Long deliveryNoteId, String notes) {
+
+        if (deliveryNoteId == null || deliveryNoteId <= 0 || lotId == null || lotId <= 0) {
+            throw new BusinessException("DDT o lotto non valido.");
+        }
+        return registerMovementInternal(
+                tenantId, companyId, warehouseId, locationId, itemId, lotId,
+                movementDate, "OUT", "SALES_DELIVERY", quantity, null, "DELIVERY_NOTE", deliveryNoteId, notes, false
+        );
+    }
+
     public Long registerLotAdjustment(
             Long tenantId, Long companyId, Long warehouseId, Long locationId,
             Long itemId, Long lotId, LocalDate movementDate, boolean inbound, BigDecimal quantity,
@@ -277,7 +307,9 @@ public class InventoryMovementService {
             );
         }
 
-        if (!locationTransfer && "MANUAL_INVENTORY".equals(referenceType)) {
+        if (!locationTransfer && ("MANUAL_INVENTORY".equals(referenceType)
+                || "GOODS_RECEIPT".equals(referenceType)
+                || "DELIVERY_NOTE".equals(referenceType))) {
             if (item.getTrackingType() == InventoryTrackingType.LOT) {
                 if (lotId == null) {
                     throw new BusinessException("Seleziona un lotto attivo.");

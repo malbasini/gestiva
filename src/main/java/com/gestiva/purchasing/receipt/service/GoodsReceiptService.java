@@ -16,10 +16,12 @@ import com.gestiva.settings.sequence.service.DocumentSequenceService;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -64,6 +66,7 @@ public class GoodsReceiptService {
         this.environment = environment;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Long createFromPurchaseOrder(
             Long tenantId,
             Long purchaseOrderId,
@@ -77,11 +80,18 @@ public class GoodsReceiptService {
         );
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Long createFromPurchaseOrder(
             Long tenantId,
             Long purchaseOrderId,
             Long warehouseId,
             Long locationId) {
+        return createFromPurchaseOrder(tenantId, purchaseOrderId, warehouseId, locationId, Map.of());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Long createFromPurchaseOrder(Long tenantId, Long purchaseOrderId, Long warehouseId,
+                                        Long locationId, Map<Long, Long> lotsByOrderLine) {
 
         // Ricezione merci abilitabile esclusivamente nei collaudi.
         // In tutti gli altri ambienti resta disabilitata.
@@ -261,11 +271,13 @@ public class GoodsReceiptService {
             }
         }
         // Gestiva V2 - Carico merci multi-società e valorizzazione FIFO.
-        inventoryDocumentPostingService.postPurchaseReceiptFromGoodsReceiptV2(
-                tenantId,
-                companyId,
-                savedReceipt.getId()
-        );
+        if (lotsByOrderLine.isEmpty()) {
+            inventoryDocumentPostingService.postPurchaseReceiptFromGoodsReceiptV2(
+                    tenantId, companyId, savedReceipt.getId());
+        } else {
+            inventoryDocumentPostingService.postPurchaseReceiptFromGoodsReceiptV2(
+                    tenantId, companyId, savedReceipt.getId(), lotsByOrderLine);
+        }
         return savedReceipt.getId();
     }
 

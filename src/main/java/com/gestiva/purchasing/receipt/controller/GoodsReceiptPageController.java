@@ -1,12 +1,11 @@
 package com.gestiva.purchasing.receipt.controller;
 
-import com.gestiva.purchasing.invoice.service.SupplierInvoiceService;
-import com.gestiva.purchasing.invoice.web.SupplierInvoiceWebService;
+import com.gestiva.warehouse.inventory.movement.web.DocumentLotSelection;
 import com.gestiva.purchasing.receipt.service.GoodsReceiptService;
-import com.gestiva.purchasing.receipt.web.GoodsReceiptWebService;
 import com.gestiva.security.usercontext.TenantContext;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -31,6 +30,7 @@ public class GoodsReceiptPageController {
             @PathVariable Long id,
             @RequestParam(value = "warehouseId", required = false) Long warehouseId,
             @RequestParam(value = "locationId", required = false) Long locationId,
+            @RequestParam MultiValueMap<String, String> parameters,
             RedirectAttributes redirectAttributes,
             Model model) {
 
@@ -54,7 +54,8 @@ public class GoodsReceiptPageController {
                     tenantId,
                     id,
                     warehouseId,
-                    locationId
+                    locationId,
+                    DocumentLotSelection.fromParameters(parameters)
             );
             redirectAttributes.addFlashAttribute("successMessage", "Ricezione merce creata con successo.");
             model.addAttribute("activeMenu", "goodsReceipts");

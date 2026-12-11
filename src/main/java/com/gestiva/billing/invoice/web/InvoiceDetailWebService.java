@@ -65,23 +65,19 @@ public class InvoiceDetailWebService {
                 )
                 .orElseThrow(() -> new NotFoundException("Ordine non trovato"));
 
-        var deliveryNote = deliveryNoteRepository
-                .findByTenantIdAndCompanyIdAndId(
-                        tenantId,
-                        companyId,
-                        invoice.getDeliveryNoteId()
-                )
-                .orElseThrow(() -> new NotFoundException("DDT non trovato"));
-
-
+        Long deliveryNoteId = invoice.getDeliveryNoteId();
+        String deliveryNoteNumber = deliveryNoteId == null ? null : deliveryNoteRepository
+                .findByTenantIdAndCompanyIdAndId(tenantId, companyId, deliveryNoteId)
+                .orElseThrow(() -> new NotFoundException("DDT non trovato"))
+                .getDdtNumber();
 
         var lines = invoiceLineRepository.findByTenantIdAndInvoiceIdOrderByLineNoAsc(tenantId, invoiceId);
 
         InvoiceDetailView view = new InvoiceDetailView();
         view.setId(invoice.getId());
         view.setCustomerId(invoice.getCustomerId());
-        view.setDeliveryNoteId(invoice.getDeliveryNoteId());
-        view.setDeliveryNoteNumber(deliveryNote.getDdtNumber());
+        view.setDeliveryNoteId(deliveryNoteId);
+        view.setDeliveryNoteNumber(deliveryNoteNumber);
         view.setSalesOrderId(invoice.getSalesOrderId());
         view.setSalesOrderNumber(salesOrder.getOrderNumber());
         view.setCustomerName(customer.getName());

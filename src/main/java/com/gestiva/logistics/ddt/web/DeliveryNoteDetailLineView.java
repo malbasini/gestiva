@@ -4,6 +4,15 @@ public class DeliveryNoteDetailLineView {
 
     private Integer lineNo;
     private String description;
+    private String lotCodes;
+
+    public String getLotCodes() {
+        return lotCodes;
+    }
+
+    public void setLotCodes(String lotCodes) {
+        this.lotCodes = lotCodes;
+    }
     private String formattedQuantity;
     private String unitOfMeasure;
     private String formattedUnitPrice;
