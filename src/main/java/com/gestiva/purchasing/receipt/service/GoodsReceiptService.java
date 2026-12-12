@@ -92,6 +92,13 @@ public class GoodsReceiptService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Long createFromPurchaseOrder(Long tenantId, Long purchaseOrderId, Long warehouseId,
                                         Long locationId, Map<Long, Long> lotsByOrderLine) {
+        return createFromPurchaseOrder(tenantId, purchaseOrderId, warehouseId, locationId, lotsByOrderLine, Map.of());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Long createFromPurchaseOrder(Long tenantId, Long purchaseOrderId, Long warehouseId, Long locationId,
+                                        Map<Long, Long> lotsByOrderLine,
+                                        Map<Long, java.util.List<ReceiptPlacementService.Placement>> placements) {
 
         // Ricezione merci abilitabile esclusivamente nei collaudi.
         // In tutti gli altri ambienti resta disabilitata.
@@ -271,7 +278,10 @@ public class GoodsReceiptService {
             }
         }
         // Gestiva V2 - Carico merci multi-società e valorizzazione FIFO.
-        if (lotsByOrderLine.isEmpty()) {
+        if (!placements.isEmpty()) {
+            inventoryDocumentPostingService.postPurchaseReceiptFromGoodsReceiptV2(
+                    tenantId, companyId, savedReceipt.getId(), lotsByOrderLine, placements);
+        } else if (lotsByOrderLine.isEmpty()) {
             inventoryDocumentPostingService.postPurchaseReceiptFromGoodsReceiptV2(
                     tenantId, companyId, savedReceipt.getId());
         } else {

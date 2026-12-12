@@ -4,6 +4,7 @@ import com.gestiva.common.exception.BusinessException;
 import com.gestiva.sales.order.web.SalesOrderDetailWebService;
 import com.gestiva.sales.order.repository.SalesOrderLineRepository;
 import com.gestiva.warehouse.item.entity.InventoryTrackingType;
+import com.gestiva.warehouse.inventory.movement.service.InventorySerialDeliveryService;
 import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.tracking.service.DeliveryLotFefoService;
 import com.gestiva.warehouse.tracking.service.InventoryLotService;
@@ -31,6 +32,7 @@ public class SalesOrderDetailPageController {
     private final SalesOrderLineRepository orderLineRepository;
     private final ItemRepository itemRepository;
     private final InventoryLotService lotService;
+    private final InventorySerialDeliveryService serialDelivery;
     private final DeliveryLotFefoService deliveryLotFefoService;
 
     public record LocationOption(
@@ -49,7 +51,8 @@ public class SalesOrderDetailPageController {
             SalesOrderLineRepository orderLineRepository,
             ItemRepository itemRepository,
             InventoryLotService lotService,
-            DeliveryLotFefoService deliveryLotFefoService) {
+            DeliveryLotFefoService deliveryLotFefoService,
+            InventorySerialDeliveryService serialDelivery) {
 
         this.salesOrderDetailWebService = salesOrderDetailWebService;
         this.tenantContext = tenantContext;
@@ -60,6 +63,7 @@ public class SalesOrderDetailPageController {
         this.itemRepository = itemRepository;
         this.lotService = lotService;
         this.deliveryLotFefoService = deliveryLotFefoService;
+        this.serialDelivery = serialDelivery;
     }
     @GetMapping("/{id}")
     public String detail(
@@ -92,6 +96,7 @@ public class SalesOrderDetailPageController {
                     );
             model.addAttribute("warehouses", warehouses);
             model.addAttribute("deliveryLotRows", deliveryLotRows(resolvedTenantId, companyId, id));
+            model.addAttribute("deliverySerialRows", deliverySerialRows(resolvedTenantId, companyId, id));
 
             List<LocationOption> locationOptions = new ArrayList<>();
 
@@ -122,7 +127,7 @@ public class SalesOrderDetailPageController {
 
     @GetMapping("/{id}/delivery-note/lines/{lineId}/fefo")
     @ResponseBody
-    public DeliveryLotFefoService.Suggestion suggestDeliveryLot(
+    public DeliveryLotFefoService.Plan suggestDeliveryLot(
             @PathVariable Long id,
             @PathVariable Long lineId,
             @RequestParam Long warehouseId,
@@ -150,9 +155,47 @@ public class SalesOrderDetailPageController {
                 || baseQuantity.precision() - baseQuantity.scale() > 12) {
             throw new BusinessException("Quantità base non valida per la riga ordine.");
         }
-        return deliveryLotFefoService.suggest(
+        return deliveryLotFefoService.plan(
                 tenantId, companyId, warehouseId, locationId, item.getId(), baseQuantity, LocalDate.now());
     }
+
+    @GetMapping("/{id}/delivery-note/lines/{lineId}/serial-options")
+    @ResponseBody
+    public List<InventorySerialDeliveryService.SerialOption> deliverySerialOptions(
+            @PathVariable Long id, @PathVariable Long lineId, @RequestParam Long warehouseId,
+            @RequestParam(required = false) Long locationId) {
+        Long tenantId = tenantContext.getCurrentTenantId();
+        Long companyId = companyContext.resolveCurrentCompanyId();
+        if (companyId == null || !salesOrderDetailWebService.getDetail(tenantId, id).isDeliveryNoteCreatable()) {
+            throw new BusinessException("Il DDT non è disponibile per questo ordine.");
+        }
+
+        var row = deliverySerialRows(tenantId, companyId, id).stream()
+                .filter(line -> line.lineId().equals(lineId))
+                .findFirst().orElseThrow(() -> new BusinessException("La riga non è gestita a seriali."));
+        return serialDelivery.options(tenantId, companyId, warehouseId, locationId, row.itemId(), LocalDate.now());
+    }
+
+    private List<DeliverySerialRow> deliverySerialRows(Long tenantId, Long companyId, Long orderId) {
+        List<DeliverySerialRow> result = new ArrayList<>();
+        for (var line : orderLineRepository.findByTenantIdAndCompanyIdAndSalesOrderIdOrderByLineNoAsc(
+                tenantId, companyId, orderId)) {
+            if (line.getItemId() == null || line.getQuantity() == null || line.getQuantity().signum() <= 0) {
+                continue;
+            }
+
+            var item = itemRepository.findByTenantIdAndId(tenantId, line.getItemId()).orElse(null);
+            if (item != null && item.isTrackStock() && item.getTrackingType() == InventoryTrackingType.SERIAL) {
+                var factor = line.getConversionFactor() != null ? line.getConversionFactor() : BigDecimal.ONE;
+                var quantity = line.getQuantity().multiply(factor).stripTrailingZeros();
+                result.add(new DeliverySerialRow(line.getId(), line.getLineNo(), item.getId(), item.getCode(),
+                        quantity.toPlainString()));
+            }
+        }
+        return result;
+    }
+
+    public record DeliverySerialRow(Long lineId, int lineNo, Long itemId, String itemCode, String baseQuantity) {}
 
     private List<DeliveryLotRow> deliveryLotRows(Long tenantId, Long companyId, Long orderId) {
         List<DeliveryLotRow> result = new ArrayList<>();

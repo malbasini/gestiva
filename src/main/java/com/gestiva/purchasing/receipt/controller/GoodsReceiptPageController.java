@@ -55,7 +55,8 @@ public class GoodsReceiptPageController {
                     id,
                     warehouseId,
                     locationId,
-                    DocumentLotSelection.fromParameters(parameters)
+                    DocumentLotSelection.fromParameters(parameters),
+                    ReceiptPlacementParameters.read(parameters)
             );
             redirectAttributes.addFlashAttribute("successMessage", "Ricezione merce creata con successo.");
             model.addAttribute("activeMenu", "goodsReceipts");

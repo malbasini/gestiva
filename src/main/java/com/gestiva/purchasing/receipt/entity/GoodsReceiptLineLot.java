@@ -18,7 +18,7 @@ import java.math.BigDecimal;
         uniqueConstraints = {
                 @UniqueConstraint(
                         name = "uk_gr_line_lot",
-                        columnNames = {"goods_receipt_line_id", "lot_id"}
+                        columnNames = {"goods_receipt_line_id", "lot_id", "placement_location_key"}
                 ),
                 @UniqueConstraint(
                         name = "uk_gr_line_lot_movement",
@@ -54,6 +54,13 @@ public class GoodsReceiptLineLot extends TenantAwareEntity {
 
     @Column(name = "total_cost", nullable = false, precision = 15, scale = 4)
     private BigDecimal totalCost;
+
+    @Column(name = "placement_location_key", nullable = false)
+    private long placementLocationKey;
+
+    public void setPlacementLocationKey(long placementLocationKey) {
+        this.placementLocationKey = placementLocationKey;
+    }
 
     @Column(name = "movement_id")
     private Long movementId;

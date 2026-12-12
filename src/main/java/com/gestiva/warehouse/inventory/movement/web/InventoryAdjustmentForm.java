@@ -8,6 +8,16 @@ import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 
 public class InventoryAdjustmentForm {
+    private java.util.List<Long> serialIds = java.util.List.of();
+
+    public java.util.List<Long> getSerialIds() {
+        return serialIds;
+    }
+
+    public void setSerialIds(java.util.List<Long> serialIds) {
+        this.serialIds = serialIds == null ? java.util.List.of() : serialIds;
+    }
+
 
     @NotNull(message = "Seleziona un articolo.")
     private Long itemId;

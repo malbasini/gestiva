@@ -138,7 +138,7 @@
           <tr>
             <th>#</th>
             <th>Descrizione</th>
-            <th>Lotto</th>
+            <th>Lotti</th>
             <th class="text-end">Qtà</th>
             <th>UM</th>
             <th class="text-end">Prezzo</th>
@@ -150,7 +150,12 @@
           <tbody>
           <tr th:each="line : ${deliveryNote.lines}">
             <td th:text="${line.lineNo}">1</td>
-            <td th:text="${line.description}">RIGA 1</td>
+            <td>
+              <span th:text="${line.description}"></span>
+              <div class="small text-muted" th:unless="${#strings.isEmpty(line.serialNumbers)}">
+                Numeri di serie <span th:text="${line.serialNumbers}"></span>
+              </div>
+            </td>
             <td th:text="${#strings.isEmpty(line.lotCodes) ? '–' : line.lotCodes}">–</td>
             <td class="text-end" th:text="${line.formattedQuantity}">1,00</td>
             <td th:text="${line.unitOfMeasure != null ? line.unitOfMeasure : '-'}">pz</td>

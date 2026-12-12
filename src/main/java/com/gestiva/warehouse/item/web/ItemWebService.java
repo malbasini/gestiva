@@ -126,15 +126,16 @@ public class ItemWebService {
         Item item = new Item();
         item.setTenantId(tenantId);
         applyForm(item, form);
-        if (form.isTrackLots()) {
-            requireLotSetupAccess(tenantId);
+        InventoryTrackingType tracking = requestedTracking(form);
+        if (tracking != InventoryTrackingType.NONE) {
+            requireTrackingSetupAccess(tenantId);
             if (!item.isTrackStock()) {
-                throw new BusinessException("La tracciabilità per lotto è riservata ai prodotti.");
+                throw new BusinessException("La tracciabilità di magazzino è riservata ai prodotti.");
             }
-            item.setTrackingType(InventoryTrackingType.LOT);
+            item.setTrackingType(tracking);
             item.setTrackExpiration(form.isRequireLotExpiration());
         } else if (form.isRequireLotExpiration()) {
-            throw new BusinessException("Attiva la tracciabilità per lotto per rendere obbligatoria la scadenza.");
+            throw new BusinessException("Seleziona Lotti o Numeri di serie per rendere obbligatoria la scadenza.");
         }
         item.setCode(code);
 
@@ -143,6 +144,11 @@ public class ItemWebService {
 
     @Transactional(readOnly = true)
     public boolean canConfigureLots(Long tenantId) {
+        return hasProfessionalWarehouseAccess(tenantId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasProfessionalWarehouseAccess(Long tenantId) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         return tenantId != null && authentication != null && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream().anyMatch(a ->
@@ -153,9 +159,25 @@ public class ItemWebService {
                         .orElse(false);
     }
 
-    private void requireLotSetupAccess(Long tenantId) {
-        if (!canConfigureLots(tenantId)) {
-            throw new AccessDeniedException("Configurazione lotti riservata al piano Professional attivo.");
+    private static InventoryTrackingType requestedTracking(ItemForm form) {
+        String mode = form.getTrackingMode();
+        if (mode == null || mode.isBlank()) {
+            return form.isTrackLots() ? InventoryTrackingType.LOT : InventoryTrackingType.NONE;
+        }
+        try {
+            InventoryTrackingType tracking = InventoryTrackingType.valueOf(mode);
+            if (form.isTrackLots() && tracking != InventoryTrackingType.LOT) {
+                throw new BusinessException("Seleziona una sola modalità di tracciabilità.");
+            }
+            return tracking;
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("Modalità di tracciabilità non valida.");
+        }
+    }
+
+    private void requireTrackingSetupAccess(Long tenantId) {
+        if (!hasProfessionalWarehouseAccess(tenantId)) {
+            throw new AccessDeniedException("Configurazione tracciabilità riservata al piano Professional attivo.");
         }
     }
 

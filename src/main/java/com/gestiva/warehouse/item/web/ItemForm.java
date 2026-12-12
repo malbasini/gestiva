@@ -27,6 +27,7 @@ public class ItemForm {
 
     private boolean trackStock = true;
     private boolean trackLots;
+    private String trackingMode;
     private boolean requireLotExpiration;
 
     @NotBlank(message = "Il prezzo di vendita è obbligatorio")
@@ -91,6 +92,14 @@ public class ItemForm {
 
     public void setTrackStock(boolean trackStock) {
         this.trackStock = trackStock;
+    }
+
+    public String getTrackingMode() {
+        return trackingMode;
+    }
+
+    public void setTrackingMode(String trackingMode) {
+        this.trackingMode = trackingMode;
     }
 
     public boolean isTrackLots() {

@@ -8,6 +8,7 @@ import com.gestiva.warehouse.item.web.ItemWebService;
 import com.gestiva.warehouse.location.service.WarehouseService;
 import com.gestiva.warehouse.location.service.WarehouseLocationService;
 import com.gestiva.warehouse.inventory.movement.service.InventoryLocationTransferAtomicPostingCoordinator;
+import com.gestiva.warehouse.inventory.movement.service.InventorySerialTransferService;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -51,6 +52,7 @@ public class InventoryLocationTransferPageController {
     private final CompanyContext companyContext;
     private final TenantRepository tenantRepository;
     private final InventoryLocationTransferAtomicPostingCoordinator coordinator;
+    private final InventorySerialTransferService serialTransfer;
 
     public InventoryLocationTransferPageController(
             ItemWebService itemWebService,
@@ -60,6 +62,15 @@ public class InventoryLocationTransferPageController {
             CompanyContext companyContext,
             TenantRepository tenantRepository,
             InventoryLocationTransferAtomicPostingCoordinator coordinator) {
+        this(itemWebService, warehouseService, locationService, tenantContext, companyContext, tenantRepository,
+                coordinator, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public InventoryLocationTransferPageController(
+            ItemWebService itemWebService, WarehouseService warehouseService, WarehouseLocationService locationService,
+            TenantContext tenantContext, CompanyContext companyContext, TenantRepository tenantRepository,
+            InventoryLocationTransferAtomicPostingCoordinator coordinator, InventorySerialTransferService serialTransfer) {
 
         this.itemWebService = Objects.requireNonNull(itemWebService);
         this.warehouseService = Objects.requireNonNull(warehouseService);
@@ -68,6 +79,7 @@ public class InventoryLocationTransferPageController {
         this.companyContext = Objects.requireNonNull(companyContext);
         this.tenantRepository = Objects.requireNonNull(tenantRepository);
         this.coordinator = Objects.requireNonNull(coordinator);
+        this.serialTransfer = serialTransfer;
     }
 
     @GetMapping("/new")
@@ -118,6 +130,13 @@ public class InventoryLocationTransferPageController {
                 redirectAttributes, null);
     }
 
+    public String postTransfer(Long warehouseId, Long itemId, String sourceSelection, Long targetLocationId,
+                               BigDecimal quantity, LocalDate movementDate, String notes, String operationKey,
+                               HttpSession session, Model model, RedirectAttributes redirectAttributes, Long lotId) {
+        return postTransfer(warehouseId, itemId, sourceSelection, targetLocationId, quantity, movementDate, notes,
+                operationKey, session, model, redirectAttributes, lotId, null);
+    }
+
     @PostMapping
     public String postTransfer(
             @RequestParam(required = false) Long warehouseId,
@@ -134,7 +153,8 @@ public class InventoryLocationTransferPageController {
             HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes,
-            @RequestParam(required = false) Long lotId) {
+            @RequestParam(required = false) Long lotId,
+            @RequestParam(required = false) Long serialId) {
 
         Long tenantId = tenantContext.getCurrentTenantId();
         requireProfessional(tenantId);
@@ -206,13 +226,20 @@ public class InventoryLocationTransferPageController {
 
             // Il coordinatore verifica nuovamente contesto,
             // lock, disponibilità FIFO e idempotenza.
-            Long transferId = lotId == null
-                    ? coordinator.post(tenantId, companyId, warehouseId, itemId,
-                            sourceLocationId, targetLocationId, quantity, movementDate,
-                            notes, operationKey)
-                    : coordinator.post(tenantId, companyId, warehouseId, itemId, lotId,
-                            sourceLocationId, targetLocationId, quantity, movementDate,
-                            notes, operationKey);
+            Long transferId;
+            if (serialId != null) {
+                if (lotId != null) {
+                    throw new BusinessException("Seleziona un numero di serie oppure un lotto.");
+                }
+                transferId = serialTransfer.post(tenantId, companyId, warehouseId, itemId, serialId,
+                        sourceLocationId, targetLocationId, quantity, movementDate, notes, operationKey);
+            } else if (lotId != null) {
+                transferId = coordinator.post(tenantId, companyId, warehouseId, itemId, lotId, sourceLocationId,
+                        targetLocationId, quantity, movementDate, notes, operationKey);
+            } else {
+                transferId = coordinator.post(tenantId, companyId, warehouseId, itemId, sourceLocationId,
+                        targetLocationId, quantity, movementDate, notes, operationKey);
+            }
 
             redirectAttributes.addFlashAttribute(
                     "successMessage",
@@ -230,6 +257,7 @@ public class InventoryLocationTransferPageController {
             model.addAttribute("warehouseId", warehouseId);
             model.addAttribute("itemId", itemId);
             model.addAttribute("lotId", lotId);
+            model.addAttribute("serialId", serialId);
             model.addAttribute("sourceLocationId", sourceSelection);
             model.addAttribute("targetLocationId", targetLocationId);
             model.addAttribute("quantity", quantity);

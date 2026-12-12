@@ -24,7 +24,12 @@ import com.gestiva.warehouse.location.repository.WarehouseRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.List;
+import com.gestiva.purchasing.receipt.service.ReceiptPlacementService;
+import java.util.Set;
+import com.gestiva.warehouse.tracking.service.DeliveryLotFefoService;
 import com.gestiva.logistics.ddt.repository.DeliveryNoteRepository;
 
 @Service
@@ -43,6 +48,9 @@ public class InventoryDocumentPostingService {
     private final InventoryAvailabilityService inventoryAvailabilityService;
     private final WarehouseRepository warehouseRepository;
     private final DeliveryNoteRepository deliveryNoteRepository;
+    private final DeliveryLotFefoService deliveryLotFefoService;
+    private final InventorySerialDeliveryService serialDelivery;
+    private final ReceiptPlacementService receiptPlacementService;
     private final InventoryLocationValidationService inventoryLocationValidationService;
 
     public InventoryDocumentPostingService(
@@ -58,7 +66,9 @@ public class InventoryDocumentPostingService {
             InventoryAvailabilityService inventoryAvailabilityService,
             WarehouseRepository warehouseRepository,
             DeliveryNoteRepository deliveryNoteRepository,
-            InventoryLocationValidationService inventoryLocationValidationService) {
+            InventoryLocationValidationService inventoryLocationValidationService,
+            DeliveryLotFefoService deliveryLotFefoService, ReceiptPlacementService receiptPlacementService,
+            InventorySerialDeliveryService serialDelivery) {
 
         this.inventoryMovementService = inventoryMovementService;
         this.inventoryMovementRepository = inventoryMovementRepository;
@@ -73,6 +83,9 @@ public class InventoryDocumentPostingService {
         this.deliveryNoteLineLotRepository = deliveryNoteLineLotRepository;
         this.deliveryNoteRepository = deliveryNoteRepository;
         this.inventoryLocationValidationService = inventoryLocationValidationService;
+        this.deliveryLotFefoService = deliveryLotFefoService;
+        this.receiptPlacementService = receiptPlacementService;
+        this.serialDelivery = serialDelivery;
     }
 
     // Gestiva V2 - Recupero DDT e blocco del magazzino
@@ -131,7 +144,18 @@ public class InventoryDocumentPostingService {
 
     public void postSalesDeliveryFromDeliveryNoteV2(Long tenantId, Long companyId, Long deliveryNoteId,
                                                    Map<Long, Long> lotsByOrderLine) {
+        postSalesDeliveryFromDeliveryNoteV2(tenantId, companyId, deliveryNoteId, lotsByOrderLine, Set.of());
+    }
 
+    public void postSalesDeliveryFromDeliveryNoteV2(Long tenantId, Long companyId, Long deliveryNoteId,
+                                                   Map<Long, Long> lotsByOrderLine, Set<Long> fefoOrderLines) {
+
+        postSalesDeliveryFromDeliveryNoteV2(tenantId, companyId, deliveryNoteId, lotsByOrderLine, fefoOrderLines, Map.of());
+    }
+
+    public void postSalesDeliveryFromDeliveryNoteV2(Long tenantId, Long companyId, Long deliveryNoteId,
+                                                   Map<Long, Long> lotsByOrderLine, Set<Long> fefoOrderLines,
+                                                   Map<Long, List<Long>> serialsByOrderLine) {
         // 1. Recupero DDT e blocco pessimista sul magazzino
         DeliveryNote deliveryNote = requireDeliveryNoteForPosting(
                 tenantId,
@@ -164,11 +188,13 @@ public class InventoryDocumentPostingService {
                         deliveryNoteId
                 );
 
-        if (lines.isEmpty() && lotsByOrderLine.isEmpty()) {
+        if (lines.isEmpty() && lotsByOrderLine.isEmpty() && fefoOrderLines.isEmpty() && serialsByOrderLine.isEmpty()) {
             return;
         }
 
         Map<Long, Long> unprocessedLots = new LinkedHashMap<>(lotsByOrderLine);
+        Set<Long> unprocessedFefo = new LinkedHashSet<>(fefoOrderLines);
+        Map<Long, List<Long>> unprocessedSerials = new LinkedHashMap<>(serialsByOrderLine);
         // 4. Registrazione scarichi
         for (DeliveryNoteLine line : lines) {
 
@@ -226,49 +252,68 @@ public class InventoryDocumentPostingService {
             );
 
             Long lotId = unprocessedLots.remove(line.getSalesOrderLineId());
+            boolean fefo = unprocessedFefo.remove(line.getSalesOrderLineId());
             boolean trackedByLot = item.getTrackingType() == InventoryTrackingType.LOT;
-            if (trackedByLot && lotId == null) {
-                throw new BusinessException("Seleziona il lotto per la riga DDT " + line.getLineNo() + ".");
-            }
-            if (!trackedByLot && lotId != null) {
-                throw new BusinessException("Lotto non consentito per la riga DDT " + line.getLineNo() + ".");
+            if ((!trackedByLot && (fefo || lotId != null)) || (fefo && lotId != null)) {
+                throw new BusinessException("Selezione lotti non valida per la riga DDT " + line.getLineNo() + ".");
             }
 
             String notes = "Scarico da DDT " + deliveryNote.getDdtNumber();
             Long itemId = line.getItemId();
-            Long movementId;
-            if (trackedByLot) {
+            List<Long> serialIds = unprocessedSerials.remove(line.getSalesOrderLineId());
+            if (item.getTrackingType() == InventoryTrackingType.SERIAL) {
+                serialDelivery.postLine(tenantId, companyId, deliveryNote, line, baseQuantity, serialIds, notes);
+                continue;
+            }
+            if (serialIds != null) {
+                throw new BusinessException("La riga DDT " + line.getLineNo() + " non è gestita a seriali.");
+            }
+            if (fefo) {
+                // Il magazzino è già bloccato. Ogni riga vede gli scarichi delle righe precedenti.
+                var plan = deliveryLotFefoService.plan(tenantId, companyId, warehouseId, locationId,
+                        itemId, baseQuantity, deliveryNote.getDdtDate());
+                if (plan.missingBaseQuantity().signum() > 0) {
+                    throw new BusinessException("Disponibilità FEFO insufficiente per la riga DDT "
+                            + line.getLineNo() + " nell’ubicazione di prelievo.");
+                }
+                for (var pick : plan.picks()) {
+                    postDeliveryNoteLot(tenantId, companyId, deliveryNote, line, pick.lotId(), pick.baseQuantity(), notes);
+                }
+            } else if (trackedByLot) {
+                if (lotId == null) {
+                    throw new BusinessException("Seleziona il lotto per la riga DDT " + line.getLineNo() + ".");
+                }
                 BigDecimal available = inventoryMovementRepository.calculateInventoryBalanceByExactLotContext(
                         tenantId, companyId, warehouseId, locationId, itemId, lotId);
                 if (available == null || available.compareTo(baseQuantity) < 0) {
                     throw new BusinessException("Giacenza insufficiente per il lotto nell’ubicazione di prelievo.");
                 }
-                movementId = inventoryMovementService.registerDeliveryNoteLotMovement(
-                        tenantId, companyId, warehouseId, locationId, itemId, lotId,
-                        deliveryNote.getDdtDate(), baseQuantity, deliveryNoteId, notes);
+                postDeliveryNoteLot(tenantId, companyId, deliveryNote, line, lotId, baseQuantity, notes);
             } else {
                 inventoryAvailabilityService.validateAvailabilityByCompanyAndWarehouse(
                         tenantId, companyId, warehouseId, itemId, locationId, baseQuantity);
-                movementId = inventoryMovementService.registerMovement(
+                Long movementId = inventoryMovementService.registerMovement(
                         tenantId, companyId, warehouseId, locationId, itemId,
                         deliveryNote.getDdtDate(), "OUT", "SALES_DELIVERY", baseQuantity,
                         null, "DELIVERY_NOTE", deliveryNoteId, notes);
+                inventoryValuationService.applyOutboundValuation(tenantId, companyId, warehouseId, movementId);
             }
+        }
+        if (!unprocessedSerials.isEmpty()) {
+            throw new BusinessException("Selezione seriali per una riga estranea al DDT.");
+        }
+        if (!unprocessedLots.isEmpty() || !unprocessedFefo.isEmpty()) {
+            throw new BusinessException("Selezione lotti per una riga estranea al DDT.");
+        }
+    }
 
-            // 7. Valorizzazione FIFO V2
-            inventoryValuationService.applyOutboundValuation(
-                    tenantId,
-                    companyId,
-                    warehouseId,
-                    movementId
-            );
-            if (trackedByLot) {
-                saveDeliveryNoteLot(tenantId, companyId, line, lotId, baseQuantity, movementId);
-            }
-        }
-        if (!unprocessedLots.isEmpty()) {
-            throw new BusinessException("È stato indicato un lotto per una riga estranea al DDT.");
-        }
+    private void postDeliveryNoteLot(Long tenantId, Long companyId, DeliveryNote note, DeliveryNoteLine line,
+                                     Long lotId, BigDecimal quantity, String notes) {
+        Long movementId = inventoryMovementService.registerDeliveryNoteLotMovement(
+                tenantId, companyId, note.getWarehouseId(), note.getLocationId(), line.getItemId(),
+                lotId, note.getDdtDate(), quantity, note.getId(), notes);
+        inventoryValuationService.applyOutboundValuation(tenantId, companyId, note.getWarehouseId(), movementId);
+        saveDeliveryNoteLot(tenantId, companyId, line, lotId, quantity, movementId);
     }
 
     private void saveDeliveryNoteLot(Long tenantId, Long companyId, DeliveryNoteLine line, Long lotId,
@@ -306,6 +351,12 @@ public class InventoryDocumentPostingService {
 
     public void postPurchaseReceiptFromGoodsReceiptV2(Long tenantId, Long companyId, Long goodsReceiptId,
                                                       Map<Long, Long> lotsByOrderLine) {
+        postPurchaseReceiptFromGoodsReceiptV2(tenantId, companyId, goodsReceiptId, lotsByOrderLine, Map.of());
+    }
+
+    public void postPurchaseReceiptFromGoodsReceiptV2(Long tenantId, Long companyId, Long goodsReceiptId,
+                                                      Map<Long, Long> lotsByOrderLine,
+                                                      Map<Long, List<ReceiptPlacementService.Placement>> placements) {
 
         if (tenantId == null || companyId == null || goodsReceiptId == null) {
             throw new BusinessException(
@@ -388,6 +439,7 @@ public class InventoryDocumentPostingService {
         }
 
         Map<Long, Long> unprocessedLots = new LinkedHashMap<>(lotsByOrderLine);
+        var unprocessedPlacements = new LinkedHashMap<>(placements);
         for (GoodsReceiptLine line : lines) {
 
             if (line.getItemId() == null) {
@@ -430,6 +482,20 @@ public class InventoryDocumentPostingService {
             }
 
             String notes = "Carico da ricevimento merci " + receipt.getReceiptNumber();
+            var parts = unprocessedPlacements.remove(line.getPurchaseOrderLineId());
+            if (parts != null) {
+                var costedParts = ReceiptPlacementService.cost(parts, line.getQuantityReceived(),
+                        line.getTotalCost(), line.getUnitCost());
+                for (var part : costedParts) {
+                    inventoryLocationValidationService.validateLocation(tenantId, warehouseId, part.locationId());
+                }
+                for (var part : costedParts) {
+                    long movementId = postReceiptPlacement(tenantId, companyId, receipt, line, lotId, part, notes);
+                    receiptPlacementService.record(line.getId(), part.locationId(), movementId);
+                }
+                continue;
+            }
+
             Long movementId;
             if (trackedByLot) {
                 BigDecimal unitCost = GoodsReceiptFifoCostReconciler.reconcile(
@@ -437,7 +503,8 @@ public class InventoryDocumentPostingService {
                 movementId = inventoryMovementService.registerPurchaseReceiptLotMovement(
                         tenantId, companyId, warehouseId, locationId, line.getItemId(), lotId,
                         receipt.getReceiptDate(), line.getQuantityReceived(), unitCost, goodsReceiptId, notes);
-                saveReceiptLot(tenantId, companyId, line, lotId, unitCost, movementId);
+                saveReceiptLot(tenantId, companyId, line, lotId, unitCost, movementId,
+                        line.getQuantityReceived(), line.getTotalCost(), 0L);
             } else {
                 movementId = inventoryMovementService.registerMovement(
                         tenantId, companyId, warehouseId, locationId, line.getItemId(),
@@ -452,22 +519,43 @@ public class InventoryDocumentPostingService {
                     movementId
             );
         }
-        if (!unprocessedLots.isEmpty()) {
-            throw new BusinessException("È stato indicato un lotto per una riga estranea al ricevimento.");
+        if (!unprocessedLots.isEmpty() || !unprocessedPlacements.isEmpty()) {
+            throw new BusinessException("Lotto o ubicazione indicati per una riga estranea al ricevimento.");
         }
     }
 
+    private long postReceiptPlacement(Long tenantId, Long companyId, GoodsReceipt receipt, GoodsReceiptLine line,
+                                      Long lotId, ReceiptPlacementService.CostedPlacement part, String notes) {
+        long movementId;
+        if (lotId != null) {
+            movementId = inventoryMovementService.registerPurchaseReceiptLotMovement(
+                    tenantId, companyId, receipt.getWarehouseId(), part.locationId(), line.getItemId(), lotId,
+                    receipt.getReceiptDate(), part.quantity(), part.unitCost(), receipt.getId(), notes);
+            saveReceiptLot(tenantId, companyId, line, lotId, part.unitCost(), movementId,
+                    part.quantity(), part.totalCost(), part.locationId());
+        } else {
+            movementId = inventoryMovementService.registerMovement(
+                    tenantId, companyId, receipt.getWarehouseId(), part.locationId(), line.getItemId(),
+                    receipt.getReceiptDate(), "IN", "PURCHASE_RECEIPT", part.quantity(), part.unitCost(),
+                    "GOODS_RECEIPT", receipt.getId(), notes);
+        }
+        inventoryValuationService.applyInboundValuation(tenantId, companyId, receipt.getWarehouseId(), movementId);
+        return movementId;
+    }
+
     private void saveReceiptLot(Long tenantId, Long companyId, GoodsReceiptLine line, Long lotId,
-                                BigDecimal unitCost, Long movementId) {
+                                BigDecimal unitCost, Long movementId, BigDecimal quantity, BigDecimal totalCost,
+                                long placementLocationKey) {
         GoodsReceiptLineLot allocation = new GoodsReceiptLineLot();
         allocation.setTenantId(tenantId);
         allocation.setCompanyId(companyId);
         allocation.setGoodsReceiptLineId(line.getId());
         allocation.setItemId(line.getItemId());
         allocation.setLotId(lotId);
-        allocation.setQuantity(line.getQuantityReceived());
+        allocation.setPlacementLocationKey(placementLocationKey);
+        allocation.setQuantity(quantity);
         allocation.setUnitCost(unitCost);
-        allocation.setTotalCost(line.getTotalCost());
+        allocation.setTotalCost(totalCost);
         allocation.setMovementId(movementId);
         goodsReceiptLineLotRepository.save(allocation);
     }

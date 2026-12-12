@@ -61,13 +61,9 @@ public class GoodsReceiptPartialPageController {
 
             Long tenantId = tenantContext.getCurrentTenantId();
 
-            Long receiptId = service.create(
-                    tenantId,
-                    id,
-                    warehouseId,
-                    locationId,
-                    quantities
-            );
+            var placements = ReceiptPlacementParameters.read(parameters);
+            Long receiptId = placements.isEmpty() ? service.create(tenantId, id, warehouseId, locationId, quantities)
+                    : service.create(tenantId, id, warehouseId, locationId, quantities, placements);
 
             redirectAttributes.addFlashAttribute(
                     "successMessage",

@@ -74,6 +74,13 @@ public class GoodsReceiptPartialApplicationService {
             Long warehouseId,
             Long locationId,
             Map<Long, BigDecimal> requestedQuantities) {
+        return create(tenantId, purchaseOrderId, warehouseId, locationId, requestedQuantities, Map.of());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
+    public Long create(Long tenantId, Long purchaseOrderId, Long warehouseId, Long locationId,
+                       Map<Long, BigDecimal> requestedQuantities,
+                       Map<Long, java.util.List<ReceiptPlacementService.Placement>> placements) {
 
         // Nessuna lettura documentale prima del gate.
         gate.requireEnabled();
@@ -112,6 +119,7 @@ public class GoodsReceiptPartialApplicationService {
         header.setReceiptDate(LocalDate.now());
 
         // Planning e scrittura restano nella stessa transazione.
-        return coordinator.create(header, requestedQuantities);
+        return placements.isEmpty() ? coordinator.create(header, requestedQuantities)
+                : coordinator.create(header, requestedQuantities, placements);
     }
 }

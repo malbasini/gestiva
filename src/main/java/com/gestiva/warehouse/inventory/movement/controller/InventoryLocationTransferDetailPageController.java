@@ -71,6 +71,7 @@ public class InventoryLocationTransferDetailPageController {
                 w.code AS warehouse_code,
                 i.code AS item_code,
                 lot.lot_code,
+                serial.serial_number,
                 CASE
                     WHEN t.source_location_id IS NULL
                         THEN 'Senza ubicazione'
@@ -94,6 +95,8 @@ public class InventoryLocationTransferDetailPageController {
               ON lot.id = t.lot_id
              AND lot.tenant_id = t.tenant_id
              AND lot.item_id = t.item_id
+            LEFT JOIN inventory_serial serial
+              ON serial.id = t.serial_id AND serial.tenant_id = t.tenant_id AND serial.item_id = t.item_id
             LEFT JOIN warehouse_location src
               ON src.id = t.source_location_id
              AND src.tenant_id = t.tenant_id
@@ -119,6 +122,7 @@ public class InventoryLocationTransferDetailPageController {
                         rs.getString("warehouse_code"),
                         rs.getString("item_code"),
                         rs.getString("lot_code"),
+                        rs.getString("serial_number"),
                         rs.getString("source_code"),
                         rs.getString("target_code"),
                         rs.getBigDecimal("quantity"),
@@ -199,6 +203,7 @@ public class InventoryLocationTransferDetailPageController {
             String warehouseCode,
             String itemCode,
             String lotCode,
+            String serialNumber,
             String sourceCode,
             String targetCode,
             BigDecimal quantity,

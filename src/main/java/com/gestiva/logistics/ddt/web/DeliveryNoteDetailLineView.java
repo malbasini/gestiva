@@ -5,6 +5,15 @@ public class DeliveryNoteDetailLineView {
     private Integer lineNo;
     private String description;
     private String lotCodes;
+    private String serialNumbers;
+
+    public String getSerialNumbers() {
+        return serialNumbers;
+    }
+
+    public void setSerialNumbers(String serialNumbers) {
+        this.serialNumbers = serialNumbers;
+    }
 
     public String getLotCodes() {
         return lotCodes;

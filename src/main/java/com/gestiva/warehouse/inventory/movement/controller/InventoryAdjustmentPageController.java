@@ -21,12 +21,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.util.List;
+import com.gestiva.warehouse.inventory.movement.service.InventorySerialStockService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 @Controller
 @RequestMapping("/inventory-adjustments")
 public class InventoryAdjustmentPageController {
 
     private final InventoryAdjustmentService inventoryAdjustmentService;
+    private final InventorySerialStockService serialStock;
     private final ItemRepository itemRepository;
     private final TenantRepository tenantRepository;
     private final TenantContext tenantContext;
@@ -41,9 +47,11 @@ public class InventoryAdjustmentPageController {
             TenantContext tenantContext,
             CompanyContext companyContext,
             WarehouseService warehouseService,
-            WarehouseLocationService warehouseLocationService) {
+            WarehouseLocationService warehouseLocationService,
+            InventorySerialStockService serialStock) {
 
         this.inventoryAdjustmentService = inventoryAdjustmentService;
+        this.serialStock = serialStock;
         this.itemRepository = itemRepository;
         this.tenantRepository = tenantRepository;
         this.tenantContext = tenantContext;
@@ -75,6 +83,19 @@ public class InventoryAdjustmentPageController {
         return "warehouse/inventory/inventory-adjustment-form";
     }
 
+    @GetMapping("/serial-options")
+    @ResponseBody
+    public List<InventorySerialStockService.SerialOption> serialOptions(
+            @RequestParam Long itemId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        Long tenantId = tenantContext.getCurrentTenantId();
+        companyContext.requireCurrentCompanyId();
+        if (!canAdjustLots(tenantId)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Le rettifiche con seriali sono riservate al piano Professional attivo.");
+        }
+        return serialStock.available(tenantId, itemId, date);
+    }
+
     @PostMapping
     public String create(
             @Valid InventoryAdjustmentForm inventoryAdjustmentForm,
@@ -101,14 +122,18 @@ public class InventoryAdjustmentPageController {
             if (inventoryAdjustmentForm.getLotId() != null && !canAdjustLots(tenantId)) {
                 throw new BusinessException("Le rettifiche con lotto sono riservate al piano Professional attivo.");
             }
+            if (!inventoryAdjustmentForm.getSerialIds().isEmpty() && !canAdjustLots(tenantId)) {
+                throw new BusinessException("Le rettifiche con seriali sono riservate al piano Professional attivo.");
+            }
             Long movementId = inventoryAdjustmentService.registerAdjustment(
                     tenantId,
                     inventoryAdjustmentForm
             );
             redirectAttributes.addFlashAttribute(
                     "successMessage",
-                    "Rettifica di magazzino registrata correttamente. Movimento n. "
-                            + movementId
+                    inventoryAdjustmentForm.getSerialIds().isEmpty()
+                            ? "Rettifica di magazzino registrata correttamente. Movimento n. " + movementId
+                            : "Carico registrato per " + inventoryAdjustmentForm.getSerialIds().size() + " numeri di serie."
             );
             return "redirect:/items";
 
@@ -128,7 +153,8 @@ public class InventoryAdjustmentPageController {
                 itemRepository.findByTenantIdAndActiveTrueOrderByCodeAsc(tenantId).stream()
                         .filter(Item::isTrackStock)
                         .map(item -> new ItemOption(item.getId(), item.getCode() + " - " + item.getName(),
-                                item.getTrackingType() == InventoryTrackingType.LOT))
+                                item.getTrackingType() == InventoryTrackingType.LOT,
+                                item.getTrackingType() == InventoryTrackingType.SERIAL))
                         .toList()
         );
         model.addAttribute("canAdjustLots", canAdjustLots(tenantId));
@@ -168,7 +194,7 @@ public class InventoryAdjustmentPageController {
                 .orElse(false);
     }
 
-    public record ItemOption(Long id, String label, boolean trackedByLot) {
+    public record ItemOption(Long id, String label, boolean trackedByLot, boolean trackedBySerial) {
     }
 
     public record LocationOption(

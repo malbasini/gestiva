@@ -6,7 +6,7 @@
     <link rel="stylesheet" th:href="@{/css/app.css}"/>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"/>
     <style>
-        #adjustmentLotField[hidden], #adjustmentCostField[hidden] { display: none; }
+        #adjustmentLotField[hidden], #adjustmentCostField[hidden], #adjustmentSerialField[hidden] { display: none; }
     </style>
 </head>
 <body>
@@ -85,7 +85,7 @@
                                 <option value="">-- seleziona articolo --</option>
                                 <option th:each="opt : ${itemOptions}"
                                         th:value="${opt.id}"
-                                        th:attr="data-tracked-by-lot=${opt.trackedByLot}"
+                                        th:attr="data-tracked-by-lot=${opt.trackedByLot},data-tracked-by-serial=${opt.trackedBySerial}"
                                         th:text="${opt.label}">
                                     ART-001 - Articolo Demo
                                 </option>
@@ -115,6 +115,15 @@
                             <div class="muted" id="adjustmentLotStatus" role="status"></div>
                             <div class="field-error" th:if="${#fields.hasErrors('lotId')}" th:errors="*{lotId}"></div>
                         </div>
+
+                        <fieldset class="form-field full" id="adjustmentSerialField" hidden
+                                  th:attr="data-options-url=@{/inventory-adjustments/serial-options},data-enabled=${canAdjustLots},
+                                           data-selected=${#strings.listJoin(inventoryAdjustmentForm.serialIds, ',')}">
+                            <legend class="fs-6 fw-semibold">Numeri di serie da caricare</legend>
+                            <div id="adjustmentSerialOptions"></div>
+                            <div class="form-text" id="adjustmentSerialStatus" role="status"></div>
+                            <div class="field-error" th:if="${#fields.hasErrors('serialIds')}" th:errors="*{serialIds}"></div>
+                        </fieldset>
 
                         <div class="form-field">
                             <label for="movementDate">Data movimento</label>
@@ -271,7 +280,76 @@
         refreshLots(lot.dataset.initialValue);
     }
 
+    function initializeAdjustmentSerials() {
+        const item = document.getElementById("itemId");
+        const type = document.getElementById("adjustmentType");
+        const date = document.getElementById("movementDate");
+        const field = document.getElementById("adjustmentSerialField");
+        const status = document.getElementById("adjustmentSerialStatus");
+        const options = document.getElementById("adjustmentSerialOptions");
+        let request;
+
+        async function refreshSerials(selected = []) {
+            request?.abort();
+            const current = new AbortController();
+            request = current;
+            options.replaceChildren();
+            status.textContent = "";
+            field.hidden = item.selectedOptions[0]?.dataset.trackedBySerial !== "true";
+            if (field.hidden) return;
+            if (field.dataset.enabled !== "true") {
+                status.textContent = "Le rettifiche con seriali sono riservate al piano Professional attivo.";
+                return;
+            }
+            if (type.value !== "IN") {
+                status.textContent = "Seleziona Aumento giacenza per caricare i numeri di serie.";
+                return;
+            }
+            if (!date.value) {
+                status.textContent = "Indica la data del movimento per visualizzare i numeri di serie.";
+                return;
+            }
+            status.textContent = "Caricamento numeri di serie…";
+            try {
+                const url = new URL(field.dataset.optionsUrl, window.location.origin);
+                url.searchParams.set("itemId", item.value);
+                url.searchParams.set("date", date.value);
+                const response = await fetch(url, { signal: current.signal, cache: "no-store" });
+                if (!response.ok) throw new Error("Seriali non disponibili");
+                const serials = await response.json();
+                if (current.signal.aborted) return;
+                for (const serial of serials) {
+                    const label = document.createElement("label");
+                    label.className = "checkbox-field d-block";
+                    const input = document.createElement("input");
+                    input.type = "checkbox";
+                    input.name = "serialIds";
+                    input.value = String(serial.id);
+                    input.checked = selected.includes(input.value);
+                    label.append(input, document.createTextNode(" " + serial.number));
+                    options.append(label);
+                }
+                status.textContent = serials.length
+                    ? "Seleziona un numero di serie distinto per ogni pezzo."
+                    : "Nessun numero di serie disponibile alla data del carico.";
+            } catch (error) {
+                if (!current.signal.aborted) {
+                    status.textContent = "Impossibile caricare i numeri di serie.";
+                }
+            }
+        }
+
+        item.addEventListener("change", () => refreshSerials());
+        type.addEventListener("change", () => refreshSerials());
+        date.addEventListener("change", () => {
+            const checked = Array.from(options.querySelectorAll("input:checked"), input => input.value);
+            refreshSerials(checked);
+        });
+        refreshSerials((field.dataset.selected || "").split(","));
+    }
+
     function initializeAdjustment() {
+        initializeAdjustmentSerials();
         initializeAdjustmentLocations();
         initializeAdjustmentLots();
 

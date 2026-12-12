@@ -156,10 +156,10 @@
      aria-hidden="true"
      th:if="${purchaseOrder.canReceiveGoods}">
 
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
 
-      <form method="post"
+      <form method="post" class="d-flex flex-column overflow-hidden"
             th:action="@{/purchase-orders/{id}/receive(id=${purchaseOrder.id})}">
 
         <input type="hidden"
@@ -211,7 +211,7 @@
 
           <div class="mb-3">
             <label for="receiveLocationId" class="form-label">
-              Ubicazione di destinazione
+              Ubicazione predefinita
             </label>
 
             <select id="receiveLocationId"
@@ -232,6 +232,22 @@
               Seleziona prima un magazzino.
             </div>
           </div>
+
+          <fieldset class="mb-3" data-putaway-row hidden th:each="row : ${receiptPlacementRows}">
+            <legend class="fs-6 fw-semibold"
+                    th:text="|${row.itemCode} · Riga ${row.lineNo} · ${#numbers.formatDecimal(row.baseQuantity, 1, 3)} in unità base|">
+              Ripartizione riga
+            </legend>
+            <div class="form-text mb-2">Ripartisci l’intera quantità sugli scaffali associati oppure lascia tutti i campi vuoti per usare l’ubicazione predefinita.</div>
+            <div class="mb-2" hidden th:each="location : ${row.locations}"
+                 th:attr="data-putaway-warehouse=${location.warehouseId}">
+              <label class="form-label" th:for="|putaway_${row.lineId}_${location.id}|"
+                     th:text="|${location.code} - ${location.name}|"></label>
+              <input type="text" inputmode="decimal" class="form-control" disabled
+                     th:id="|putaway_${row.lineId}_${location.id}|"
+                     th:name="|putaway_${row.lineId}_${location.id}|">
+            </div>
+          </fieldset>
 
           <div class="mb-3" th:each="lotRow : ${receiptLotRows}">
             <label class="form-label"
@@ -389,6 +405,22 @@
             </table>
           </div>
 
+          <fieldset class="mb-3" data-putaway-row hidden th:each="row : ${partialPlacementRows}">
+            <legend class="fs-6 fw-semibold"
+                    th:text="|${row.itemCode} · Riga ${row.lineNo}|">
+              Ripartizione riga
+            </legend>
+            <div class="form-text mb-2">Ripartisci la quantità da ricevere indicata sopra oppure lascia tutti i campi vuoti per usare l’ubicazione predefinita.</div>
+            <div class="mb-2" hidden th:each="location : ${row.locations}"
+                 th:attr="data-putaway-warehouse=${location.warehouseId}">
+              <label class="form-label" th:for="|partial_putaway_${row.lineId}_${location.id}|"
+                     th:text="|${location.code} - ${location.name}|"></label>
+              <input type="text" inputmode="decimal" class="form-control" disabled
+                     th:id="|partial_putaway_${row.lineId}_${location.id}|"
+                     th:name="|putaway_${row.lineId}_${location.id}|">
+            </div>
+          </fieldset>
+
           <div class="alert alert-warning"
                th:if="${#lists.isEmpty(warehouseOptions)}">
             Non sono disponibili magazzini attivi
@@ -446,7 +478,33 @@
         refreshLocations();
     }
 
+    function connectPutawayFields(warehouseId) {
+        const warehouse = document.getElementById(warehouseId);
+        if (!warehouse) {
+            return;
+        }
+        function refreshPutawayFields() {
+            for (const row of warehouse.form.querySelectorAll("[data-putaway-row]")) {
+                row.hidden = true;
+                for (const field of row.querySelectorAll("[data-putaway-warehouse]")) {
+                    const available = field.dataset.putawayWarehouse === warehouse.value;
+                    field.hidden = !available;
+                    const input = field.querySelector("input");
+                    input.value = "";
+                    input.disabled = !available;
+                    if (available) {
+                        row.hidden = false;
+                    }
+                }
+            }
+        }
+        warehouse.addEventListener("change", refreshPutawayFields);
+        refreshPutawayFields();
+    }
+
     function initializeReceiptLocations() {
+        connectPutawayFields("receiveWarehouseId");
+        connectPutawayFields("partialWarehouseId");
         connectLocationSelector(
             "receiveWarehouseId",
             "receiveLocationId"

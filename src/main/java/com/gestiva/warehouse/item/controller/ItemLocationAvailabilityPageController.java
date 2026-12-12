@@ -1,6 +1,11 @@
 package com.gestiva.warehouse.item.controller;
 
+import com.gestiva.common.exception.BusinessException;
 import com.gestiva.security.company.context.CompanyContext;
+import com.gestiva.warehouse.item.service.ItemLocationAssignmentService;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.gestiva.security.usercontext.TenantContext;
 import com.gestiva.security.tenant.repository.TenantRepository;
 
@@ -26,6 +31,7 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class ItemLocationAvailabilityPageController {
 
     private final JdbcTemplate jdbc;
+    private final ItemLocationAssignmentService assignments;
     private final TenantContext tenantContext;
     private final CompanyContext companyContext;
     private final TenantRepository tenantRepository;
@@ -34,22 +40,17 @@ public class ItemLocationAvailabilityPageController {
             JdbcTemplate jdbc,
             TenantContext tenantContext,
             CompanyContext companyContext,
-            TenantRepository tenantRepository) {
+            TenantRepository tenantRepository, ItemLocationAssignmentService assignments) {
 
         this.jdbc = jdbc;
+        this.assignments = assignments;
         this.tenantContext = tenantContext;
         this.companyContext = companyContext;
         this.tenantRepository = tenantRepository;
     }
 
-    @GetMapping("/{id}/locations")
-    @Transactional(readOnly = true)
-    public String locations(
-            @PathVariable Long id,
-            Model model) {
-
+    private Long requireProfessionalTenant() {
         Long tenantId = tenantContext.getCurrentTenantId();
-
         boolean professional = tenantId != null
                 && tenantRepository.findById(tenantId)
                 .map(t -> t.isSubscriptionActive()
@@ -64,6 +65,31 @@ public class ItemLocationAvailabilityPageController {
             );
         }
 
+        return tenantId;
+    }
+
+    @PostMapping("/{id}/locations/assignments")
+    public String addAssignment(@PathVariable Long id, @RequestParam Long locationId, RedirectAttributes flash) {
+        try {
+            assignments.add(requireProfessionalTenant(), companyContext.requireCurrentCompanyId(), id, locationId);
+            flash.addFlashAttribute("successMessage", "Ubicazione associata.");
+        } catch (BusinessException ex) {
+            flash.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/items/" + id + "/locations";
+    }
+
+    @PostMapping("/{id}/locations/assignments/remove")
+    public String removeAssignment(@PathVariable Long id, @RequestParam Long locationId, RedirectAttributes flash) {
+        assignments.remove(requireProfessionalTenant(), companyContext.requireCurrentCompanyId(), id, locationId);
+        flash.addFlashAttribute("successMessage", "Associazione rimossa.");
+        return "redirect:/items/" + id + "/locations";
+    }
+
+    @GetMapping("/{id}/locations")
+    @Transactional(readOnly = true)
+    public String locations(@PathVariable Long id, Model model) {
+        Long tenantId = requireProfessionalTenant();
         Long companyId = companyContext.requireCurrentCompanyId();
 
         // Verifica articolo nello stesso tenant.
@@ -149,6 +175,10 @@ public class ItemLocationAvailabilityPageController {
 
         model.addAttribute("item", items.get(0));
         model.addAttribute("rows", rows);
+        var choices = assignments.choices(tenantId, companyId, id);
+        model.addAttribute("assignedLocations", choices.stream().filter(choice -> choice.assigned()).toList());
+        model.addAttribute("availableLocations", choices.stream()
+                .filter(choice -> choice.selectable() && !choice.assigned()).toList());
         model.addAttribute("totalQty", totalQty);
         model.addAttribute("unassignedQty", unassignedQty);
         model.addAttribute("activeMenu", "items");

@@ -65,6 +65,7 @@ public class ItemPageController {
         var resultPage = itemWebService.findPage(tenantId, page, size, q, status);
         model.addAttribute("page", resultPage);
         model.addAttribute("items", resultPage);
+        model.addAttribute("canViewItemLocations", itemWebService.hasProfessionalWarehouseAccess(tenantId));
         model.addAttribute("q", q);
         model.addAttribute("status", status);
         model.addAttribute("size", size);
@@ -77,7 +78,9 @@ public class ItemPageController {
         Long tenantId = tenantContext.getCurrentTenantId();
         var item = itemWebService.getDetail(tenantId, id);
         model.addAttribute("item", item);
-        model.addAttribute("canManageLots", item.isStockManaged() && itemWebService.canConfigureLots(tenantId));
+        boolean canManageTracking = item.isStockManaged() && itemWebService.hasProfessionalWarehouseAccess(tenantId);
+        model.addAttribute("canManageLots", canManageTracking && !item.isSerialTracked());
+        model.addAttribute("canManageSerials", canManageTracking && item.isSerialTracked());
         model.addAttribute(
                 "alternativeUoms",
                 itemUomRepository.findByTenantIdAndItemIdOrderByIdAsc(

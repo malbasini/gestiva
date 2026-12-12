@@ -253,6 +253,31 @@ public class InventoryMovementService {
         return movementId;
     }
 
+    // Il chiamante ha già bloccato e validato il seriale, che lega al movimento nella stessa transazione.
+    Long registerSerialAdjustmentInbound(Long tenantId, Long companyId, Long warehouseId, Long locationId,
+                                         Long itemId, LocalDate date, BigDecimal cost, String notes) {
+        return registerMovementInternal(tenantId, companyId, warehouseId, locationId, itemId, null, date,
+                "ADJUSTMENT_IN", "MANUAL_ADJUSTMENT_IN", BigDecimal.ONE, cost, "MANUAL_INVENTORY", null,
+                notes, false, true);
+    }
+
+    Long registerSerialDeliveryOutbound(Long tenantId, Long companyId, Long warehouseId, Long locationId,
+                                        Long itemId, LocalDate date, Long deliveryNoteId, String notes) {
+        return registerMovementInternal(tenantId, companyId, warehouseId, locationId, itemId, null, date,
+                "OUT", "SALES_DELIVERY", BigDecimal.ONE, null, "DELIVERY_NOTE", deliveryNoteId,
+                notes, false, true);
+    }
+
+    private Long registerMovementInternal(
+            Long tenantId, Long companyId, Long warehouseId, Long locationId, Long itemId,
+            Long lotId, LocalDate movementDate, String movementType, String causalCode,
+            BigDecimal quantity, BigDecimal unitCost, String referenceType, Long referenceId,
+            String notes, boolean locationTransfer) {
+        return registerMovementInternal(tenantId, companyId, warehouseId, locationId, itemId, lotId,
+                movementDate, movementType, causalCode, quantity, unitCost, referenceType, referenceId,
+                notes, locationTransfer, false);
+    }
+
     private Long registerMovementInternal(
             Long tenantId,
             Long companyId,
@@ -268,7 +293,8 @@ public class InventoryMovementService {
             String referenceType,
             Long referenceId,
             String notes,
-            boolean locationTransfer) {
+            boolean locationTransfer,
+            boolean serialPosting) {
 
         if (tenantId == null || companyId == null) {
             throw new BusinessException(
@@ -307,6 +333,14 @@ public class InventoryMovementService {
             );
         }
 
+        if (serialPosting) {
+            if (!item.isActive() || item.getTrackingType() != InventoryTrackingType.SERIAL) {
+                throw new BusinessException("Il movimento con numero di serie richiede un prodotto attivo con tracciabilità seriale.");
+            }
+        } else if (!locationTransfer) {
+            requireSupportedTracking(item);
+        }
+
         if (!locationTransfer && ("MANUAL_INVENTORY".equals(referenceType)
                 || "GOODS_RECEIPT".equals(referenceType)
                 || "DELIVERY_NOTE".equals(referenceType))) {
@@ -322,7 +356,7 @@ public class InventoryMovementService {
 
         if (locationTransfer) {
 
-            validateTransferContext(
+            boolean serialTransfer = validateTransferContext(
                     tenantId, companyId, warehouseId,
                     locationId, itemId, lotId,
                     movementDate, movementType,
@@ -344,8 +378,11 @@ public class InventoryMovementService {
 
             var tracking = item.getTrackingType();
 
-            if (tracking ==
-                    com.gestiva.warehouse.item.entity.InventoryTrackingType.NONE) {
+            if (serialTransfer != (tracking == InventoryTrackingType.SERIAL)) {
+                throw new BusinessException("Tracciabilità del trasferimento incoerente con l’articolo.");
+            }
+
+            if (tracking == InventoryTrackingType.NONE) {
 
                 if (lotId != null) {
                     throw new BusinessException(
@@ -362,7 +399,7 @@ public class InventoryMovementService {
                     );
                 }
 
-            } else {
+            } else if (!serialTransfer) {
 
                 throw new BusinessException(
                         "Tracking non supportato per il trasferimento."
@@ -452,6 +489,8 @@ public class InventoryMovementService {
             throw new BusinessException("L'articolo non è gestito a magazzino.");
         }
 
+        requireSupportedTracking(item);
+
         BigDecimal qty = scaleQty(quantity);
 
         if (qty.compareTo(BigDecimal.ZERO) <= 0) {
@@ -508,6 +547,8 @@ public class InventoryMovementService {
             throw new BusinessException("L'articolo non è gestito a magazzino.");
         }
 
+        requireSupportedTracking(item);
+
         BigDecimal qty = scaleQty(quantity);
         if (qty.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException("La quantità deve essere maggiore di zero.");
@@ -541,6 +582,12 @@ public class InventoryMovementService {
         return inventoryMovementRepository.save(movement).getId();
     }
 
+    private static void requireSupportedTracking(com.gestiva.warehouse.item.entity.Item item) {
+        if (item.getTrackingType() == InventoryTrackingType.SERIAL) {
+            throw new BusinessException("Per un prodotto con numeri di serie usa Aumento giacenza nelle rettifiche inventario e seleziona i seriali.");
+        }
+    }
+
     private static void rejectTransferEntrypoint(
             String referenceType, String causalCode) {
 
@@ -562,7 +609,7 @@ public class InventoryMovementService {
         }
     }
 
-    private void validateTransferContext(
+    private boolean validateTransferContext(
             Long tenantId,
             Long companyId,
             Long warehouseId,
@@ -636,9 +683,15 @@ public class InventoryMovementService {
             );
         }
 
-        trackingValidator.validateNewPosting(
-                tenantId, itemId, lotId
-        );
+        if (transfer.hasSerial()) {
+            if (lotId != null || quantity.compareTo(BigDecimal.ONE) != 0) {
+                throw new BusinessException("Quantità o lotto non valido nel trasferimento seriale.");
+            }
+            return true;
+        }
+
+        trackingValidator.validateNewPosting(tenantId, itemId, lotId);
+        return false;
     }
 
     private boolean isOutbound(String movementType) {

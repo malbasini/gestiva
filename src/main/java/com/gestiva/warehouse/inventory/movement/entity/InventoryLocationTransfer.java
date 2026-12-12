@@ -23,6 +23,21 @@ public class InventoryLocationTransfer extends TenantAwareEntity {
     @Column(name = "lot_id")
     private Long lotId;
 
+    @Column(name = "serial_id")
+    private Long serialId;
+
+    public Long getSerialId() {
+        return serialId;
+    }
+
+    public boolean hasSerial() {
+        return serialId != null;
+    }
+
+    public void setSerialId(Long serialId) {
+        this.serialId = serialId;
+    }
+
     @Column(name = "source_location_id", nullable = true)
     private Long sourceLocationId;
 

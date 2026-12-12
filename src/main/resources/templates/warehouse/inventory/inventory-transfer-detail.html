@@ -54,6 +54,8 @@
                             <th>Articolo</th>
                             <td ><span th:text="${transfer.itemCode}">TEST-ART-001</span>
                                 <span th:if="${transfer.lotCode != null}" th:text="${' · Lotto ' + transfer.lotCode}"></span>
+                                <span th:if="${transfer.serialNumber != null}"
+                                      th:text="${' · Numero di serie ' + transfer.serialNumber}"></span>
                             </td>
                         </tr>
                         <tr>

@@ -8,7 +8,9 @@ import com.gestiva.warehouse.tracking.entity.InventoryLot;
 import com.gestiva.warehouse.tracking.repository.InventoryLotRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,10 +37,13 @@ public class DeliveryLotFefoService {
     }
 
     @Transactional(readOnly = true)
-    public Suggestion suggest(Long tenantId, Long companyId, Long warehouseId, Long locationId, Long itemId,
+    public Plan plan(Long tenantId, Long companyId, Long warehouseId, Long locationId, Long itemId,
                               BigDecimal baseQuantity, LocalDate referenceDate) {
+        if (baseQuantity.signum() <= 0) {
+            throw new IllegalArgumentException("La quantità base deve essere positiva.");
+        }
         locations.validate(tenantId, companyId, warehouseId, locationId);
-        Candidate first = null;
+        List<Candidate> candidates = new ArrayList<>();
         for (InventoryLot lot : lots.findActiveUnexpiredLotsByTenantAndItem(tenantId, itemId, referenceDate)) {
             var openLayers = layers.findOpenLayersByExactLotContext(
                     tenantId, companyId, warehouseId, locationId, itemId, lot.getId());
@@ -56,21 +61,27 @@ public class DeliveryLotFefoService {
                 continue;
             }
 
-            var candidate = new Candidate(lot, openLayers.getFirst(), available);
-            if (first == null || FEFO_ORDER.compare(candidate, first) < 0) {
-                first = candidate;
+            candidates.add(new Candidate(lot, openLayers.getFirst(), available));
+        }
+
+        candidates.sort(FEFO_ORDER);
+        List<Pick> picks = new ArrayList<>();
+        BigDecimal remaining = baseQuantity;
+        for (Candidate candidate : candidates) {
+            BigDecimal quantity = remaining.min(candidate.available());
+            picks.add(new Pick(candidate.lot().getId(), candidate.lot().getLotCode(),
+                    candidate.lot().getExpirationDate(), quantity));
+            remaining = remaining.subtract(quantity);
+            if (remaining.signum() == 0) {
+                break;
             }
         }
-
-        if (first == null) {
-            return new Suggestion(null, null, null, BigDecimal.ZERO, false);
-        }
-        return new Suggestion(first.lot().getId(), first.lot().getLotCode(), first.lot().getExpirationDate(),
-                first.available(), first.available().compareTo(baseQuantity) >= 0);
+        return new Plan(List.copyOf(picks), remaining);
     }
 
-    public record Suggestion(Long lotId, String lotCode, LocalDate expirationDate,
-                             BigDecimal availableBaseQuantity, boolean coversLine) {}
+    public record Plan(List<Pick> picks, BigDecimal missingBaseQuantity) {}
+
+    public record Pick(Long lotId, String lotCode, LocalDate expirationDate, BigDecimal baseQuantity) {}
 
     private record Candidate(InventoryLot lot, InventoryLayer firstLayer, BigDecimal available) {}
 }

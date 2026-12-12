@@ -346,6 +346,16 @@
                         </div>
                     </div>
 
+                    <fieldset class="mb-3" th:each="serialRow : ${deliverySerialRows}" data-delivery-serial-row
+                              th:attr="data-options-url=@{/orders/{id}/delivery-note/lines/{lineId}/serial-options(id=${order.id},lineId=${serialRow.lineId})},
+                                       data-input-name=|serial_${serialRow.lineId}|,
+                                       data-base-quantity=${serialRow.baseQuantity}">
+                        <legend class="col-form-label"
+                                th:text="|${serialRow.itemCode} · Riga ${serialRow.lineNo} · Numeri di serie|">Numeri di serie</legend>
+                        <div class="form-text" data-serial-status role="status">Seleziona il magazzino di partenza.</div>
+                        <div class="d-flex flex-wrap gap-3 mt-2" data-serial-options></div>
+                    </fieldset>
+
                     <div class="mb-3" th:each="lotRow : ${deliveryLotRows}" data-delivery-lot-row>
                         <label class="form-label"
                                th:for="|lot_${lotRow.lineId}|"
@@ -360,6 +370,8 @@
                                 th:attr="data-fefo-url=@{/orders/{id}/delivery-note/lines/{lineId}/fefo(id=${order.id},lineId=${lotRow.lineId})}">
                             <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Proponi lotto FEFO
                         </button>
+                        <input type="hidden" th:name="|fefo_${lotRow.lineId}|" value="true"
+                               data-fefo-selection disabled>
                         <div class="form-text" data-fefo-status role="status"></div>
                         <div class="form-text" th:if="${#lists.isEmpty(lotRow.choices)}">
                             Nessun lotto attivo per questa riga.
@@ -460,6 +472,80 @@
 
         updateLocations();
 
+        for (const row of document.querySelectorAll('[data-delivery-serial-row]')) {
+            const status = row.querySelector('[data-serial-status]');
+            const choices = row.querySelector('[data-serial-options]');
+            const required = Number(row.dataset.baseQuantity);
+            const quantityLabel = new Intl.NumberFormat('it-IT', {maximumFractionDigits: 3}).format(required);
+            let request;
+
+            function showCount() {
+                const count = choices.querySelectorAll('input:checked').length;
+                status.textContent = count + ' seriali selezionati su ' + quantityLabel + ' richiesti.';
+            }
+
+            async function refreshSerials() {
+                request?.abort();
+                choices.replaceChildren();
+                if (!warehouseSelect.value) {
+                    status.textContent = 'Seleziona il magazzino di partenza.';
+                    return;
+                }
+                if (!Number.isSafeInteger(required) || required <= 0) {
+                    status.textContent = 'Per i seriali serve una quantità base intera e positiva.';
+                    return;
+                }
+
+                const controller = new AbortController();
+                request = controller;
+                const url = new URL(row.dataset.optionsUrl, window.location.href);
+                url.searchParams.set('warehouseId', warehouseSelect.value);
+                if (locationSelect.value) {
+                    url.searchParams.set('locationId', locationSelect.value);
+                }
+
+                status.textContent = 'Caricamento dei seriali disponibili…';
+                try {
+                    const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+                    if (!response.ok) {
+                        throw new Error('Seriali non disponibili');
+                    }
+                    const options = await response.json();
+                    if (controller.signal.aborted) {
+                        return;
+                    }
+                    if (options.length === 0) {
+                        status.textContent = 'Nessun seriale disponibile in questa ubicazione.';
+                        return;
+                    }
+                    for (const serial of options) {
+                        const label = document.createElement('label');
+                        label.className = 'form-check form-check-inline mb-0';
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.className = 'form-check-input';
+                        checkbox.name = row.dataset.inputName;
+                        checkbox.value = serial.id;
+                        const text = document.createElement('span');
+                        text.className = 'form-check-label';
+                        text.textContent = serial.number;
+                        label.append(checkbox, text);
+                        choices.append(label);
+                    }
+                    showCount();
+                } catch (error) {
+                    if (!controller.signal.aborted) {
+                        status.textContent = 'Impossibile caricare i seriali. Riprova selezionando l’ubicazione.';
+                    }
+                }
+            }
+
+            choices.addEventListener('change', showCount);
+            warehouseSelect.addEventListener('change', refreshSerials);
+            locationSelect.addEventListener('change', refreshSerials);
+            refreshSerials();
+        }
+
         for (const row of document.querySelectorAll('[data-delivery-lot-row]')) {
             const button = row.querySelector('[data-fefo-url]');
             if (!button) {
@@ -468,9 +554,25 @@
 
             const select = row.querySelector('select');
             const status = row.querySelector('[data-fefo-status]');
+            const fefoSelection = row.querySelector('[data-fefo-selection]');
+            const manualName = select.name;
+            const placeholder = select.options[0];
+            const manualPlaceholder = placeholder.textContent;
             const numberFormat = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 3 });
             let request;
-            let suggestedOption;
+
+            function setFefo(enabled) {
+                fefoSelection.disabled = !enabled;
+                select.required = !enabled;
+                if (enabled) {
+                    select.removeAttribute('name');
+                    select.value = '';
+                    placeholder.textContent = 'Prelievo FEFO selezionato';
+                } else {
+                    select.name = manualName;
+                    placeholder.textContent = manualPlaceholder;
+                }
+            }
 
             function resetSuggestion() {
                 request?.abort();
@@ -480,26 +582,24 @@
             }
 
             function changeSource() {
-                if (suggestedOption && select.value === suggestedOption.value) {
-                    select.value = '';
-                }
-                suggestedOption = undefined;
+                setFefo(false);
                 resetSuggestion();
             }
 
             warehouseSelect.addEventListener('change', changeSource);
             locationSelect.addEventListener('change', changeSource);
             select.addEventListener('change', () => {
-                suggestedOption = undefined;
+                setFefo(false);
                 resetSuggestion();
             });
             resetSuggestion();
 
             button.addEventListener('click', async () => {
+                setFefo(false);
                 const current = new AbortController();
                 request = current;
                 button.disabled = true;
-                status.textContent = 'Ricerca del lotto in corso…';
+                status.textContent = 'Calcolo del prelievo FEFO…';
 
                 const url = new URL(button.dataset.fefoUrl, document.baseURI);
                 url.searchParams.set('warehouseId', warehouseSelect.value);
@@ -512,37 +612,28 @@
                     if (!response.ok) {
                         throw new Error('Richiesta FEFO non riuscita');
                     }
-                    const suggestion = await response.json();
+                    const plan = await response.json();
                     if (request !== current) {
                         return;
                     }
 
-                    if (suggestion.lotId == null) {
-                        status.textContent = 'Nessun lotto attivo e non scaduto disponibile per questo prelievo.';
+                    if (plan.missingBaseQuantity > 0) {
+                        status.textContent = 'Disponibilità FEFO insufficiente. Mancano '
+                            + numberFormat.format(plan.missingBaseQuantity) + ' nell’unità base.';
                         return;
                     }
 
-                    const expiry = suggestion.expirationDate?.split('-').reverse().join('/') ?? 'senza scadenza';
-                    const lot = suggestion.lotCode + ' · ' + expiry;
-                    if (!suggestion.coversLine) {
-                        const available = numberFormat.format(suggestion.availableBaseQuantity);
-                        status.textContent = lot + ' · Disponibili ' + available
-                            + ' nell’unità base. Per seguire il FEFO occorre ripartire il prelievo.';
-                        return;
-                    }
+                    const picks = plan.picks.map(pick => {
+                        const expiry = pick.expirationDate?.split('-').reverse().join('/') ?? 'senza scadenza';
+                        return pick.lotCode + ' (' + expiry + ') × ' + numberFormat.format(pick.baseQuantity);
+                    });
+                    setFefo(true);
+                    status.textContent = 'Prelievo proposto in unità base: ' + picks.join(' · ')
+                        + '. Le disponibilità saranno ricalcolate alla conferma.';
 
-                    const option = Array.from(select.options).find(
-                        option => option.value === String(suggestion.lotId));
-                    if (!option) {
-                        status.textContent = 'L’elenco dei lotti è cambiato. Aggiorna la pagina.';
-                        return;
-                    }
-                    suggestedOption = option;
-                    select.value = option.value;
-                    status.textContent = 'Lotto proposto: ' + lot;
                 } catch (error) {
                     if (request === current) {
-                        status.textContent = 'Impossibile proporre il lotto. Riprova.';
+                        status.textContent = 'Impossibile calcolare il prelievo FEFO. Riprova.';
                     }
                 } finally {
                     if (request === current) {

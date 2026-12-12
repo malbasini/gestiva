@@ -15,6 +15,7 @@
     <main class="app-main">
         <div class="page">
             <div class="card">
+                <div th:replace="~{fragments/layout :: flashMessages}"></div>
 
                 <div class="page-header">
                     <div class="page-header-left">
@@ -35,6 +36,35 @@
                         </a>
                     </div>
                 </div>
+
+                <section class="mt-4" th:if="${!#lists.isEmpty(assignedLocations) or !#lists.isEmpty(availableLocations)}">
+                    <h2 class="section-title">Ubicazioni associate</h2>
+                    <ul class="list-unstyled">
+                        <li class="d-flex align-items-center gap-2 mb-2" th:each="location : ${assignedLocations}">
+                            <span th:text="|${location.warehouseCode} / ${location.code} - ${location.name}|"></span>
+                            <span class="text-muted" th:unless="${location.selectable}">Inattiva</span>
+                            <form method="post" th:action="@{/items/{id}/locations/assignments/remove(id=${item.id})}">
+                                <input type="hidden" name="locationId" th:value="${location.id}"/>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Rimuovi associazione</button>
+                            </form>
+                        </li>
+                    </ul>
+                    <form method="post" class="d-flex align-items-end flex-wrap gap-2"
+                          th:unless="${#lists.isEmpty(availableLocations)}"
+                          th:action="@{/items/{id}/locations/assignments(id=${item.id})}">
+                        <div>
+                            <label for="assignLocationId" class="form-label">Ubicazione da associare</label>
+                            <select class="form-select" id="assignLocationId" name="locationId" required>
+                                <option value="">Seleziona un’ubicazione</option>
+                                <option th:each="location : ${availableLocations}" th:value="${location.id}"
+                                        th:text="|${location.warehouseCode} / ${location.code} - ${location.name}|"></option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i> Associa ubicazione
+                        </button>
+                    </form>
+                </section>
 
                 <div class="info-grid" style="margin-top:24px;">
                     <div class="info-box">

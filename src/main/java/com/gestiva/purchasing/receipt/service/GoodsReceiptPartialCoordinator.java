@@ -62,6 +62,12 @@ class GoodsReceiptPartialCoordinator {
     public Long create(
             GoodsReceipt header,
             Map<Long, BigDecimal> requestedQuantities) {
+        return create(header, requestedQuantities, Map.of());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
+    public Long create(GoodsReceipt header, Map<Long, BigDecimal> requestedQuantities,
+                       Map<Long, java.util.List<ReceiptPlacementService.Placement>> placements) {
 
         // Qualsiasi accesso documentale avviene soltanto
         // dopo la verifica del profilo, flag e isolamento.
@@ -133,7 +139,7 @@ class GoodsReceiptPartialCoordinator {
         // Scrittura effettuata nella STESSA transazione
         // che mantiene il blocco dell'ordine.
         return Objects.requireNonNull(
-                writer.write(plan),
+                placements.isEmpty() ? writer.write(plan) : writer.write(plan, placements),
                 "ID del ricevimento mancante."
         );
     }

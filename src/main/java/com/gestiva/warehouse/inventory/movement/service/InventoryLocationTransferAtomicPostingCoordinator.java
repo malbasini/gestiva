@@ -421,6 +421,9 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
             BigDecimal quantity,
             LocalDate movementDate) {
 
+        if (existing.hasSerial()) {
+            throw new BusinessException("Chiave di trasferimento già utilizzata per un’altra richiesta.");
+        }
         // Prima confronta il contenuto della richiesta.
         InventoryLocationTransferIdempotencyVerifier.verifySameRequest(
                 existing,

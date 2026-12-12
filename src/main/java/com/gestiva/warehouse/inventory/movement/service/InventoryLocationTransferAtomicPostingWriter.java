@@ -112,7 +112,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
 
         return writeInternal(
                 tenantId, companyId, warehouseId, itemId,
-                null, sourceLocationId, targetLocationId,
+                null, null, null, sourceLocationId, targetLocationId,
                 quantity, movementDate, notes, operationKey
         );
     }
@@ -142,9 +142,19 @@ public class InventoryLocationTransferAtomicPostingWriter {
 
         return writeInternal(
                 tenantId, companyId, warehouseId, itemId,
-                lotId, sourceLocationId, targetLocationId,
+                lotId, null, null, sourceLocationId, targetLocationId,
                 quantity, movementDate, notes, operationKey
         );
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public Long writeSerial(Long tenantId, Long companyId, Long warehouseId, Long itemId, Long serialId,
+                            Long sourceMovementId, Long sourceLocationId, Long targetLocationId,
+                            LocalDate movementDate, String notes, String operationKey) {
+        requireId(serialId, "Numero di serie");
+        requireId(sourceMovementId, "Movimento di origine del seriale");
+        return writeInternal(tenantId, companyId, warehouseId, itemId, null, serialId, sourceMovementId,
+                sourceLocationId, targetLocationId, BigDecimal.ONE, movementDate, notes, operationKey);
     }
 
     private Long writeInternal(
@@ -153,6 +163,8 @@ public class InventoryLocationTransferAtomicPostingWriter {
             Long warehouseId,
             Long itemId,
             Long lotId,
+            Long serialId,
+            Long sourceMovementId,
             Long sourceLocationId,
             Long targetLocationId,
             BigDecimal quantity,
@@ -207,9 +219,9 @@ public class InventoryLocationTransferAtomicPostingWriter {
             );
         }
 
-        trackingValidator.validateNewPosting(
-                tenantId, itemId, lotId
-        );
+        if (serialId == null) {
+            trackingValidator.validateNewPosting(tenantId, itemId, lotId);
+        }
 
         List<InventoryLayer> sourceLayers =
                 layerRepository.findOpenLayersByExactLotContextForUpdate(
@@ -231,6 +243,17 @@ public class InventoryLocationTransferAtomicPostingWriter {
                 throw new BusinessException(
                         "Layer FIFO fuori ubicazione sorgente."
                 );
+            }
+        }
+
+        if (serialId != null) {
+            sourceLayers = sourceLayers.stream()
+                    .filter(layer -> Objects.equals(sourceMovementId, layer.getSourceMovementId()))
+                    .toList();
+            if (sourceLayers.size() != 1
+                    || sourceLayers.getFirst().getOriginalQty().compareTo(BigDecimal.ONE) != 0
+                    || sourceLayers.getFirst().getRemainingQty().compareTo(BigDecimal.ONE) != 0) {
+                throw new BusinessException("Lo strato FIFO del numero di serie non è disponibile all’origine.");
             }
         }
 
@@ -271,6 +294,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
         transfer.setWarehouseId(warehouseId);
         transfer.setItemId(itemId);
         transfer.setLotId(lotId);
+        transfer.setSerialId(serialId);
         transfer.setSourceLocationId(sourceLocationId);
         transfer.setTargetLocationId(targetLocationId);
         transfer.setQuantity(plan.quantity());

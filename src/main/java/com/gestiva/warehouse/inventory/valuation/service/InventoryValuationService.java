@@ -179,10 +179,17 @@ public class InventoryValuationService {
 
     // Gestiva V2 - Valorizzazione FIFO dei movimenti di uscita
     public InventoryValuationResult applyOutboundValuation(
-            Long tenantId,
-            Long companyId,
-            Long warehouseId,
-            Long movementId) {
+            Long tenantId, Long companyId, Long warehouseId, Long movementId) {
+        return applyOutboundValuation(tenantId, companyId, warehouseId, movementId, null);
+    }
+
+    public InventoryValuationResult applySerialOutboundValuation(
+            Long tenantId, Long companyId, Long warehouseId, Long movementId, long sourceMovementId) {
+        return applyOutboundValuation(tenantId, companyId, warehouseId, movementId, sourceMovementId);
+    }
+
+    private InventoryValuationResult applyOutboundValuation(
+            Long tenantId, Long companyId, Long warehouseId, Long movementId, Long sourceMovementId) {
 
         lockWarehouseForValuation(
                 tenantId,
@@ -230,7 +237,15 @@ public class InventoryValuationService {
         BigDecimal qtyToConsume = scaleQty(movement.getQuantity());
         Long lotId = movement.getLotId();
         List<InventoryLayer> candidateLayers;
-        if (lotId == null) {
+        if (sourceMovementId != null) {
+            candidateLayers = inventoryLayerRepository.findOpenLayersByExactLotContextForUpdate(
+                    tenantId, companyId, warehouseId, movement.getLocationId(), movement.getItemId(), null
+            ).stream().filter(layer -> sourceMovementId.equals(layer.getSourceMovementId())).toList();
+            if (candidateLayers.size() != 1 || lotId != null || qtyToConsume.compareTo(BigDecimal.ONE) != 0
+                    || candidateLayers.getFirst().getRemainingQty().compareTo(BigDecimal.ONE) != 0) {
+                throw new BusinessException("Lo strato FIFO del numero di serie non è disponibile.");
+            }
+        } else if (lotId == null) {
             candidateLayers = inventoryLayerRepository
                     .findByTenantIdAndCompanyIdAndWarehouseIdAndItemIdAndClosedFalseOrderByLayerDateAscIdAsc(
                             tenantId, companyId, warehouseId, movement.getItemId()

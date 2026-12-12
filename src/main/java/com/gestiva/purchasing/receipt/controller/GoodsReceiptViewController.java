@@ -2,6 +2,8 @@ package com.gestiva.purchasing.receipt.controller;
 
 import com.gestiva.purchasing.invoice.service.SupplierInvoiceService;
 import com.gestiva.purchasing.receipt.web.GoodsReceiptWebService;
+import com.gestiva.purchasing.receipt.service.ReceiptPlacementService;
+import com.gestiva.security.company.context.CompanyContext;
 import com.gestiva.security.usercontext.TenantContext;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,20 +16,26 @@ public class GoodsReceiptViewController {
 
     private final GoodsReceiptWebService goodsReceiptWebService;
     private final TenantContext tenantContext;
+    private final CompanyContext companyContext;
+    private final ReceiptPlacementService placements;
     private final SupplierInvoiceService supplierInvoiceService;
 
     public GoodsReceiptViewController(GoodsReceiptWebService goodsReceiptWebService,
                                       TenantContext tenantContext,
-                                      SupplierInvoiceService supplierInvoiceService) {
+                                      SupplierInvoiceService supplierInvoiceService,
+                                      CompanyContext companyContext, ReceiptPlacementService placements) {
 
         this.goodsReceiptWebService = goodsReceiptWebService;
         this.tenantContext = tenantContext;
+        this.companyContext = companyContext;
+        this.placements = placements;
         this.supplierInvoiceService = supplierInvoiceService;
     }
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id, Model model) {
         Long tenantId = tenantContext.getCurrentTenantId();
         model.addAttribute("goodsReceipt", goodsReceiptWebService.getDetail(tenantId, id));
+        model.addAttribute("placements", placements.find(tenantId, companyContext.requireCurrentCompanyId(), id));
         model.addAttribute("activeMenu", "goodsReceipts");
         return "purchasing/receipt/goods-receipt-detail";
     }

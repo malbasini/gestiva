@@ -3,6 +3,8 @@ package com.gestiva.purchasing.order.controller;
 import com.gestiva.purchasing.order.repository.PurchaseOrderLineRepository;
 import com.gestiva.purchasing.order.web.PurchaseOrderForm;
 import com.gestiva.warehouse.item.entity.InventoryTrackingType;
+import com.gestiva.warehouse.item.service.ItemLocationAssignmentService;
+import java.math.BigDecimal;
 import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.tracking.service.InventoryLotService;
 import com.gestiva.purchasing.order.web.PurchaseOrderWebService;
@@ -35,6 +37,7 @@ public class PurchaseOrderPageController {
     private final PurchaseOrderLineRepository orderLineRepository;
     private final ItemRepository itemRepository;
     private final InventoryLotService lotService;
+    private final ItemLocationAssignmentService assignments;
 
     public PurchaseOrderPageController(PurchaseOrderWebService purchaseOrderWebService,
                                        SupplierWebService supplierWebService,
@@ -45,7 +48,7 @@ public class PurchaseOrderPageController {
                                        CompanyContext companyContext,
                                        PurchaseOrderLineRepository orderLineRepository,
                                        ItemRepository itemRepository,
-                                       InventoryLotService lotService) {
+                                       InventoryLotService lotService, ItemLocationAssignmentService assignments) {
         this.purchaseOrderWebService = purchaseOrderWebService;
         this.supplierWebService = supplierWebService;
         this.itemWebService = itemWebService;
@@ -56,6 +59,7 @@ public class PurchaseOrderPageController {
         this.orderLineRepository = orderLineRepository;
         this.itemRepository = itemRepository;
         this.lotService = lotService;
+        this.assignments = assignments;
     }
 
     @GetMapping("/{id}")
@@ -63,8 +67,20 @@ public class PurchaseOrderPageController {
         Long tenantId = tenantContext.getCurrentTenantId();
         var order = purchaseOrderWebService.getDetail(tenantId, id);
         model.addAttribute("purchaseOrder", order);
+        Long companyId = companyContext.requireCurrentCompanyId();
         if (order.isCanReceiveGoods() || order.isCanReceivePartialGoods()) {
-            List<ReceiptLotRow> lotRows = receiptLotRows(tenantId, id);
+            var receiptRows = receiptRows(tenantId, companyId, id);
+            var lotRows = receiptRows.stream().filter(ReceiptRow::trackedByLot).toList();
+            model.addAttribute("receiptPlacementRows", receiptRows.stream()
+                    .filter(row -> !row.locations().isEmpty()).toList());
+            if (order.isCanReceivePartialGoods()) {
+                var remainingLines = order.getLines().stream()
+                        .filter(line -> line.getRemainingBaseQuantity() != null
+                                && line.getRemainingBaseQuantity().signum() > 0)
+                        .map(line -> line.getLineId()).collect(java.util.stream.Collectors.toSet());
+                model.addAttribute("partialPlacementRows", receiptRows.stream()
+                        .filter(row -> !row.locations().isEmpty() && remainingLines.contains(row.lineId())).toList());
+            }
             model.addAttribute("receiptLotRows", lotRows);
             if (!lotRows.isEmpty()) {
                 order.setCanReceivePartialGoods(false);
@@ -72,7 +88,6 @@ public class PurchaseOrderPageController {
         }
 
         // Gestiva V2 - Magazzini attivi della società corrente.
-        Long companyId = companyContext.requireCurrentCompanyId();
         var warehouses = warehouseService.findActive(
                 tenantId, companyId
         );
@@ -105,25 +120,34 @@ public class PurchaseOrderPageController {
         return "purchasing/order/purchase-order-detail";
     }
 
-    private List<ReceiptLotRow> receiptLotRows(Long tenantId, Long orderId) {
-        List<ReceiptLotRow> result = new ArrayList<>();
+    private List<ReceiptRow> receiptRows(Long tenantId, Long companyId, Long orderId) {
+        List<ReceiptRow> result = new ArrayList<>();
         for (var line : orderLineRepository.findByTenantIdAndPurchaseOrderIdOrderByLineNoAsc(tenantId, orderId)) {
             if (line.getItemId() == null) {
                 continue;
             }
 
             var item = itemRepository.findByTenantIdAndId(tenantId, line.getItemId()).orElse(null);
-            if (item != null && item.isTrackStock() && item.getTrackingType() == InventoryTrackingType.LOT) {
-                var choices = lotService.findActive(tenantId, item.getId()).stream()
-                        .map(lot -> new LotOption(lot.getId(), lot.getLotCode()))
-                        .toList();
-                result.add(new ReceiptLotRow(line.getId(), line.getLineNo(), item.getCode(), choices));
+            if (item == null || !item.isTrackStock()) {
+                continue;
             }
+
+            boolean trackedByLot = item.getTrackingType() == InventoryTrackingType.LOT;
+            var choices = trackedByLot ? lotService.findActive(tenantId, item.getId()).stream()
+                    .map(lot -> new LotOption(lot.getId(), lot.getLotCode())).toList() : List.<LotOption>of();
+            var validQuantity = line.getQuantity() != null && line.getConversionFactor() != null;
+            var locations = validQuantity ? assignments.choices(tenantId, companyId, item.getId())
+                    .stream().filter(location -> location.assigned() && location.selectable()).toList()
+                    : List.<ItemLocationAssignmentService.LocationChoice>of();
+            BigDecimal baseQuantity = validQuantity ? line.getQuantity().multiply(line.getConversionFactor()) : null;
+            result.add(new ReceiptRow(line.getId(), line.getLineNo(), item.getCode(), trackedByLot, choices,
+                    locations, baseQuantity));
         }
         return result;
     }
 
-    public record ReceiptLotRow(Long lineId, int lineNo, String itemCode, List<LotOption> choices) {}
+    public record ReceiptRow(Long lineId, int lineNo, String itemCode, boolean trackedByLot, List<LotOption> choices,
+                             List<ItemLocationAssignmentService.LocationChoice> locations, BigDecimal baseQuantity) {}
     public record LotOption(Long id, String code) {}
 
     @GetMapping("/new")

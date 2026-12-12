@@ -20,22 +20,26 @@ public class InventoryAdjustmentService {
     private final InventoryAvailabilityService inventoryAvailabilityService;
     private final CompanyContext companyContext;
     private final WarehouseRepository warehouseRepository;
+    private final InventorySerialStockService serialStock;
 
     public InventoryAdjustmentService(
             InventoryMovementService inventoryMovementService,
             InventoryValuationService inventoryValuationService,
             InventoryAvailabilityService inventoryAvailabilityService,
             CompanyContext companyContext,
-            WarehouseRepository warehouseRepository) {
+            WarehouseRepository warehouseRepository,
+            InventorySerialStockService serialStock) {
 
         this.inventoryMovementService = inventoryMovementService;
         this.inventoryValuationService = inventoryValuationService;
         this.inventoryAvailabilityService = inventoryAvailabilityService;
         this.companyContext = companyContext;
         this.warehouseRepository = warehouseRepository;
+        this.serialStock = serialStock;
     }
 
     // Gestiva V2 - Rettifica magazzino multi-società con FIFO
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Long registerAdjustment(
             Long tenantId,
             InventoryAdjustmentForm form) {
@@ -89,6 +93,10 @@ public class InventoryAdjustmentService {
                 "la quantità"
         );
 
+        if (!form.getSerialIds().isEmpty() && (lotId != null || !"IN".equalsIgnoreCase(form.getAdjustmentType()))) {
+            throw new BusinessException("I numeri di serie sono ammessi solo nell’aumento giacenza di un prodotto seriale.");
+        }
+
         if (quantity.signum() <= 0) {
             throw new BusinessException(
                     "La quantità deve essere maggiore di zero."
@@ -136,6 +144,11 @@ public class InventoryAdjustmentService {
             throw new BusinessException(
                     "Tipo rettifica non valido."
             );
+        }
+
+        if (!form.getSerialIds().isEmpty()) {
+            return serialStock.receiveAdjustment(tenantId, companyId, warehouseId, locationId, itemId,
+                    form.getMovementDate(), quantity, unitCost, form.getSerialIds(), form.getNotes()).getFirst();
         }
 
         boolean inbound = "ADJUSTMENT_IN".equals(movementType);

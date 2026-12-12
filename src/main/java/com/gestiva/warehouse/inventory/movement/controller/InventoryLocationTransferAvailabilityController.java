@@ -81,6 +81,44 @@ public class InventoryLocationTransferAvailabilityController {
         return new LotOptions(trackingType, choices);
     }
 
+    @GetMapping("/serial-options")
+    @ResponseBody
+    @Transactional(readOnly = true)
+    public List<SerialOption> serials(@RequestParam Long warehouseId, @RequestParam Long itemId,
+                                      @RequestParam String sourceLocationId) {
+        Long tenantId = requireProfessional();
+        Long companyId = companyContext.requireCurrentCompanyId();
+        Long source;
+        try {
+            source = InventoryLocationTransferSourceSelection.parse(sourceLocationId);
+        } catch (BusinessException ex) {
+            throw new ResponseStatusException(BAD_REQUEST, ex.getMessage(), ex);
+        }
+        return jdbc.query("""
+                SELECT s.id, s.serial_number FROM inventory_serial_stock stock
+                JOIN inventory_serial s ON s.id = stock.serial_id
+                JOIN item i ON i.id = s.item_id AND i.tenant_id = s.tenant_id
+                JOIN inventory_movement m ON m.id = COALESCE(stock.current_movement_id, stock.inbound_movement_id)
+                  AND m.tenant_id = s.tenant_id AND m.item_id = s.item_id
+                JOIN warehouse w ON w.id = m.warehouse_id AND w.tenant_id = m.tenant_id AND w.company_id = m.company_id
+                LEFT JOIN warehouse_location loc ON loc.id = m.location_id
+                  AND loc.tenant_id = m.tenant_id AND loc.warehouse_id = m.warehouse_id
+                WHERE s.tenant_id = ? AND m.company_id = ? AND m.warehouse_id = ? AND s.item_id = ?
+                  AND m.location_id <=> ?
+                  AND w.active AND (m.location_id IS NULL OR loc.active)
+                  AND i.active AND i.tracking_type = 'SERIAL' AND NOT m.reversed
+                  AND NOT EXISTS (
+                      SELECT 1 FROM delivery_note_line_serial allocation
+                      JOIN inventory_movement outbound ON outbound.id = allocation.out_movement_id
+                      WHERE allocation.serial_id = s.id AND NOT outbound.reversed
+                  )
+                ORDER BY s.serial_number
+                """, (row, index) -> new SerialOption(row.getLong("id"), row.getString("serial_number")),
+                tenantId, companyId, warehouseId, itemId, source);
+    }
+
+    public record SerialOption(long id, String number) {}
+
     private Long requireProfessional() {
         Long tenantId = tenantContext.getCurrentTenantId();
 

@@ -30,7 +30,8 @@
             max-width: 100%;
         }
 
-        .transfer-page #lotField[hidden] {
+        .transfer-page #lotField[hidden],
+        .transfer-page #serialField[hidden] {
             display: none;
         }
 
@@ -205,6 +206,15 @@
                             </select>
                         </div>
 
+                        <div id="serialField" class="form-field full" hidden>
+                            <label for="serialId">Numero di serie *</label>
+                            <select id="serialId" name="serialId" disabled
+                                    th:attr="data-options-url=@{/inventory/transfers/serial-options},data-initial-value=${serialId}">
+                                <option value="">Seleziona un numero di serie</option>
+                            </select>
+                            <span id="serialStatus" class="muted" role="status"></span>
+                        </div>
+
                         <div class="form-field">
                             <label for="quantity">Quantità *</label>
                             <input id="quantity"
@@ -364,10 +374,57 @@
     const lotStatus = document.getElementById("lotStatus");
     let lotRequest = null;
     let trackingType = null;
+    const quantityField = document.getElementById("quantity");
+    const serialField = document.getElementById("serialField");
+    const serial = document.getElementById("serialId");
+    const serialStatus = document.getElementById("serialStatus");
+    let serialRequest;
 
-    async function refreshLots(initialLot) {
+    async function refreshSerials(initialValue = "") {
+        serialRequest?.abort();
+        const current = new AbortController();
+        serialRequest = current;
+        serialField.hidden = trackingType !== "SERIAL";
+        quantityField.readOnly = !serialField.hidden;
+        serial.replaceChildren(new Option("Seleziona un numero di serie", ""));
+        serial.required = !serialField.hidden;
+        serial.disabled = serialField.hidden;
+        serialStatus.textContent = "";
+        if (serialField.hidden) return;
+        quantityField.value = "1";
+        if (!warehouse.value || !source.value) {
+            serialStatus.textContent = "Seleziona magazzino e ubicazione di origine.";
+            return;
+        }
+
+        serialStatus.textContent = "Caricamento numeri di serie…";
+        try {
+            const url = new URL(serial.dataset.optionsUrl, window.location.origin);
+            url.searchParams.set("warehouseId", warehouse.value);
+            url.searchParams.set("itemId", item.value);
+            url.searchParams.set("sourceLocationId", source.value);
+            const response = await fetch(url, { signal: current.signal, cache: "no-store" });
+            if (!response.ok) throw new Error("Seriali non consultabili");
+            const choices = await response.json();
+            if (current.signal.aborted) return;
+            for (const choice of choices) {
+                serial.add(new Option(choice.number, String(choice.id)));
+            }
+            if (choices.some(choice => String(choice.id) === initialValue)) {
+                serial.value = initialValue;
+            }
+            serialStatus.textContent = choices.length ? "" : "Nessun numero di serie in questa ubicazione.";
+        } catch (error) {
+            if (!current.signal.aborted) serialStatus.textContent = "Impossibile caricare i numeri di serie.";
+        } finally {
+            if (!current.signal.aborted) refreshAvailability();
+        }
+    }
+
+    async function refreshLots(initialLot, initialSerial) {
         if (lotRequest) lotRequest.abort();
         trackingType = null;
+        refreshSerials();
         lotField.hidden = true;
         lot.disabled = true;
         lot.required = false;
@@ -386,6 +443,7 @@
             const result = await response.json();
             if (lotRequest !== controller) return;
             trackingType = result.trackingType;
+            refreshSerials(initialSerial);
             if (trackingType !== "LOT") return;
 
             lotField.hidden = false;
@@ -434,6 +492,13 @@
             availabilityText.textContent = trackingType === null
                 ? "Caricamento lotti..."
                 : "Impossibile caricare i lotti dell’articolo.";
+            return;
+        }
+
+        if (trackingType === "SERIAL") {
+            availabilityText.textContent = serial.value
+                ? "1 PZ corrispondente al numero di serie selezionato."
+                : "Seleziona il numero di serie da trasferire.";
             return;
         }
 
@@ -508,21 +573,18 @@
         }
     }
 
-    warehouse.addEventListener(
-        "change", refreshAvailability
-    );
-    item.addEventListener(
-        "change", () => refreshLots()
-    );
+    function refreshSourceTracking() {
+        refreshSerials();
+        refreshAvailability();
+    }
+
+    warehouse.addEventListener("change", refreshSourceTracking);
+    item.addEventListener("change", () => refreshLots());
     lot.addEventListener("change", refreshAvailability);
-    source.addEventListener(
-        "change", refreshAvailability
-    );
+    serial.addEventListener("change", refreshAvailability);
+    source.addEventListener("change", refreshSourceTracking);
 
-    refreshLots(lot.dataset.initialValue);
-
-    const quantityField =
-        document.getElementById("quantity");
+    refreshLots(lot.dataset.initialValue, serial.dataset.initialValue);
 
     // Accetta sia 1,250 sia 1.250.
     // Il server riceve sempre il punto decimale.

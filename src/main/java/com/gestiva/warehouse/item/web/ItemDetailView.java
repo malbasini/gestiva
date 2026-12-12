@@ -23,6 +23,10 @@ public class ItemDetailView {
         this.trackingType = trackingType;
     }
 
+    public boolean isSerialTracked() {
+        return stockManaged && trackingType == InventoryTrackingType.SERIAL;
+    }
+
     public String getTrackingLabel() {
         if (!stockManaged || trackingType == null) {
             return "—";

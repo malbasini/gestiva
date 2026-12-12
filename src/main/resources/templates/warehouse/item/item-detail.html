@@ -126,6 +126,11 @@
             <a class="btn btn-outline-primary" th:if="${canManageLots}"
                th:href="@{/items/{id}/lots(id=${item.id})}">Lotti</a>
 
+            <a class="btn btn-outline-primary" th:if="${canManageSerials}"
+               th:href="@{/items/{id}/serials(id=${item.id})}">
+              <i class="bi bi-upc-scan" aria-hidden="true"></i> Numeri di serie
+            </a>
+
             <a class="btn btn-outline-success" th:href="@{/items/{id}/inventory(id=${item.id})}">
               <i class="bi bi-box-seam"></i>
               <span>Scheda magazzino</span>

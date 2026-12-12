@@ -45,6 +45,11 @@ class GoodsReceiptPartialPersistenceWriter {
 
     Long write(
             GoodsReceiptPartialDocumentAssembler.DocumentPlan plan) {
+        return write(plan, java.util.Map.of());
+    }
+
+    Long write(GoodsReceiptPartialDocumentAssembler.DocumentPlan plan,
+               java.util.Map<Long, List<ReceiptPlacementService.Placement>> placements) {
 
         // Prima di qualunque scrittura:
         // profilo test, feature flag, transazione e isolamento.
@@ -94,11 +99,12 @@ class GoodsReceiptPartialPersistenceWriter {
 
         lineRepository.saveAll(rows);
 
-        postingService.postPurchaseReceiptFromGoodsReceiptV2(
-                header.getTenantId(),
-                header.getCompanyId(),
-                receiptId
-        );
+        if (placements.isEmpty()) {
+            postingService.postPurchaseReceiptFromGoodsReceiptV2(header.getTenantId(), header.getCompanyId(), receiptId);
+        } else {
+            postingService.postPurchaseReceiptFromGoodsReceiptV2(
+                    header.getTenantId(), header.getCompanyId(), receiptId, java.util.Map.of(), placements);
+        }
 
         return receiptId;
     }
