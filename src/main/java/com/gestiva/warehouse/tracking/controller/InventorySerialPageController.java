@@ -60,7 +60,7 @@ public class InventorySerialPageController {
                          @RequestParam(required = false) String notes, Model model, RedirectAttributes redirect) {
         Item item = requireSerialItem(itemId);
         try {
-            serials.create(item.getTenantId(), itemId, serialNumber,
+            serials.create(item.getTenantId(), companyContext.requireCurrentCompanyId(), itemId, serialNumber,
                     parseDate(manufacturingDate), parseDate(expirationDate), notes);
             redirect.addFlashAttribute("successMessage", "Numero di serie salvato.");
             return "redirect:/items/" + itemId + "/serials";
@@ -86,7 +86,7 @@ public class InventorySerialPageController {
 
     private String populate(Model model, Item item) {
         model.addAttribute("item", item);
-        model.addAttribute("serials", serials.findAll(item.getTenantId(), item.getId()));
+        model.addAttribute("serials", serials.findAll(item.getTenantId(), companyContext.requireCurrentCompanyId(), item.getId()));
         model.addAttribute("serialLocations", stock.locations(
                 item.getTenantId(), companyContext.resolveCurrentCompanyId(), item.getId()));
         model.addAttribute("activeMenu", "items");

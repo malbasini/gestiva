@@ -89,7 +89,11 @@ class GoodsReceiptPartialCoordinator {
         // PlanningService partecipa alla stessa transazione.
         // Il blocco pessimista del PO rimane attivo
         // fino al termine di questo metodo transazionale.
-        var plan = planning.plan(header, requestedQuantities);
+        var serialLines = placements.entrySet().stream()
+                .filter(entry -> entry.getValue().stream().anyMatch(part -> !part.serialNumbers().isEmpty()))
+                .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        var plan = serialLines.isEmpty() ? planning.plan(header, requestedQuantities)
+                : planning.plan(header, requestedQuantities, serialLines);
 
         if (plan == null
                 || plan.header() != header

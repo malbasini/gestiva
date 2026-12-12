@@ -93,7 +93,7 @@ public class InventoryAdjustmentPageController {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Le rettifiche con seriali sono riservate al piano Professional attivo.");
         }
-        return serialStock.available(tenantId, itemId, date);
+        return serialStock.available(tenantId, companyContext.requireCurrentCompanyId(), itemId, date);
     }
 
     @PostMapping

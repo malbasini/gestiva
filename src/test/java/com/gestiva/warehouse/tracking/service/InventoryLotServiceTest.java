@@ -28,6 +28,7 @@ import static org.mockito.Mockito.*;
 class InventoryLotServiceTest {
 
     private static final Long TENANT_ID = 2L;
+    private static final Long COMPANY_ID = 4L;
     private static final Long ITEM_ID = 10L;
     private static final Long LOT_ID = 20L;
 
@@ -66,7 +67,7 @@ class InventoryLotServiceTest {
 
     private void configureItem() {
 
-        when(itemRepository.findByTenantIdAndId(
+        when(itemRepository.findByTenantIdAndIdForUpdate(
                 TENANT_ID,
                 ITEM_ID
         )).thenReturn(Optional.of(item));
@@ -83,6 +84,7 @@ class InventoryLotServiceTest {
         InventoryLot lot = new InventoryLot();
 
         lot.setTenantId(TENANT_ID);
+        lot.setCompanyId(COMPANY_ID);
         lot.setItem(item);
         lot.setLotCode("LOT-001");
         lot.setProductionDate(PRODUCTION_DATE);
@@ -104,6 +106,7 @@ class InventoryLotServiceTest {
 
         InventoryLot result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 " lot-001 ",
                 PRODUCTION_DATE,
@@ -134,6 +137,7 @@ class InventoryLotServiceTest {
 
         InventoryLot result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-001",
                 PRODUCTION_DATE,
@@ -152,6 +156,7 @@ class InventoryLotServiceTest {
 
         InventoryLot result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-001",
                 null,
@@ -170,6 +175,7 @@ class InventoryLotServiceTest {
 
         InventoryLot result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-001",
                 null,
@@ -186,6 +192,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         null,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -203,6 +210,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         null,
                         "LOT-001",
                         null,
@@ -217,7 +225,7 @@ class InventoryLotServiceTest {
     @Test
     void create_shouldRejectItemFromAnotherTenant() {
 
-        when(itemRepository.findByTenantIdAndId(
+        when(itemRepository.findByTenantIdAndIdForUpdate(
                 TENANT_ID,
                 ITEM_ID
         )).thenReturn(Optional.empty());
@@ -225,6 +233,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -245,6 +254,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -265,6 +275,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -285,6 +296,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -305,6 +317,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -324,6 +337,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "   ",
                         null,
@@ -341,6 +355,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         null,
                         null,
@@ -358,6 +373,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "A".repeat(101),
                         null,
@@ -375,6 +391,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         EXPIRATION_DATE,
@@ -393,6 +410,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         PRODUCTION_DATE,
@@ -414,6 +432,7 @@ class InventoryLotServiceTest {
 
         InventoryLot result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-001",
                 PRODUCTION_DATE,
@@ -432,6 +451,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-001",
                         null,
@@ -446,8 +466,9 @@ class InventoryLotServiceTest {
 
         configureItem();
 
-        when(lotRepository.existsByTenantIdAndItemIdAndLotCode(
+        when(lotRepository.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-001"
         )).thenReturn(true);
@@ -455,6 +476,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "lot-001",
                         null,
@@ -475,14 +497,16 @@ class InventoryLotServiceTest {
 
         InventoryLot lot = createLotFixture();
 
-        when(lotRepository.findByTenantIdAndItemIdAndId(
+        when(lotRepository.findByTenantIdAndCompanyIdAndItemIdAndId(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 LOT_ID
         )).thenReturn(Optional.of(lot));
 
         InventoryLot result = service.getById(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 LOT_ID
         );
@@ -493,8 +517,9 @@ class InventoryLotServiceTest {
     @Test
     void getById_shouldRejectMissingLot() {
 
-        when(lotRepository.findByTenantIdAndItemIdAndId(
+        when(lotRepository.findByTenantIdAndCompanyIdAndItemIdAndId(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 LOT_ID
         )).thenReturn(Optional.empty());
@@ -502,6 +527,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         LOT_ID
                 )
@@ -514,6 +540,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         null
                 )
@@ -528,6 +555,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         null,
+                        COMPANY_ID,
                         ITEM_ID,
                         LOT_ID
                 )
@@ -545,14 +573,16 @@ class InventoryLotServiceTest {
 
         InventoryLot lot = createLotFixture();
 
-        when(lotRepository.findByTenantIdAndItemIdAndLotCode(
+        when(lotRepository.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-001"
         )).thenReturn(Optional.of(lot));
 
         InventoryLot result = service.getByCode(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 " lot-001 "
         );
@@ -563,8 +593,9 @@ class InventoryLotServiceTest {
     @Test
     void getByCode_shouldRejectMissingLot() {
 
-        when(lotRepository.findByTenantIdAndItemIdAndLotCode(
+        when(lotRepository.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "LOT-999"
         )).thenReturn(Optional.empty());
@@ -572,6 +603,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getByCode(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "LOT-999"
                 )
@@ -587,13 +619,15 @@ class InventoryLotServiceTest {
 
         InventoryLot lot = createLotFixture();
 
-        when(lotRepository.findByTenantIdAndItemIdOrderByLotCodeAsc(
+        when(lotRepository.findByTenantIdAndCompanyIdAndItemIdOrderByLotCodeAsc(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID
         )).thenReturn(List.of(lot));
 
         List<InventoryLot> result = service.findAll(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID
         );
 
@@ -607,13 +641,15 @@ class InventoryLotServiceTest {
         InventoryLot lot = createLotFixture();
 
         when(lotRepository
-                .findByTenantIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
+                .findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID
                 )).thenReturn(List.of(lot));
 
         List<InventoryLot> result = service.findActive(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID
         );
 
@@ -627,6 +663,7 @@ class InventoryLotServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.findAll(
                         TENANT_ID,
+                        COMPANY_ID,
                         null
                 )
         );

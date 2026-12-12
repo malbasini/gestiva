@@ -63,7 +63,7 @@ public class InventoryLocationTransferAvailabilityController {
     @Transactional(readOnly = true)
     public LotOptions lots(@RequestParam Long itemId) {
         Long tenantId = requireProfessional();
-        companyContext.requireCurrentCompanyId();
+        Long companyId = companyContext.requireCurrentCompanyId();
         String trackingType = jdbc.query("""
                 SELECT tracking_type FROM item
                 WHERE tenant_id = ? AND id = ? AND active = b'1' AND item_type = 'PRODUCT'
@@ -73,10 +73,10 @@ public class InventoryLocationTransferAvailabilityController {
         }
         List<LotOption> choices = "LOT".equals(trackingType) ? jdbc.query("""
                 SELECT id, lot_code, expiration_date FROM inventory_lot
-                WHERE tenant_id = ? AND item_id = ? AND active = b'1'
+                WHERE tenant_id = ? AND company_id = ? AND item_id = ? AND active = b'1'
                 ORDER BY lot_code, id
                 """, (rs, row) -> new LotOption(rs.getLong("id"), rs.getString("lot_code"),
-                        rs.getObject("expiration_date", LocalDate.class)), tenantId, itemId)
+                        rs.getObject("expiration_date", LocalDate.class)), tenantId, companyId, itemId)
                 : List.of();
         return new LotOptions(trackingType, choices);
     }
@@ -99,7 +99,7 @@ public class InventoryLocationTransferAvailabilityController {
                 JOIN inventory_serial s ON s.id = stock.serial_id
                 JOIN item i ON i.id = s.item_id AND i.tenant_id = s.tenant_id
                 JOIN inventory_movement m ON m.id = COALESCE(stock.current_movement_id, stock.inbound_movement_id)
-                  AND m.tenant_id = s.tenant_id AND m.item_id = s.item_id
+                  AND m.tenant_id = s.tenant_id AND m.company_id = s.company_id AND m.item_id = s.item_id
                 JOIN warehouse w ON w.id = m.warehouse_id AND w.tenant_id = m.tenant_id AND w.company_id = m.company_id
                 LEFT JOIN warehouse_location loc ON loc.id = m.location_id
                   AND loc.tenant_id = m.tenant_id AND loc.warehouse_id = m.warehouse_id
@@ -271,11 +271,11 @@ public class InventoryLocationTransferAvailabilityController {
                 ), 0)
                 FROM inventory_lot lot
                 JOIN item i ON i.id = lot.item_id AND i.tenant_id = lot.tenant_id
-                WHERE lot.tenant_id = ? AND lot.item_id = ? AND lot.id = ?
+                WHERE lot.tenant_id = ? AND lot.company_id = ? AND lot.item_id = ? AND lot.id = ?
                   AND lot.active = b'1' AND i.active = b'1' AND i.item_type = 'PRODUCT'
                   AND i.tracking_type = 'LOT'
                 """, rs -> rs.next() ? rs.getBigDecimal(1) : null,
-                companyId, warehouseId, sourceLocationId, tenantId, itemId, lotId);
+                companyId, warehouseId, sourceLocationId, tenantId, companyId, itemId, lotId);
         if (available == null) {
             throw new ResponseStatusException(BAD_REQUEST, "Lotto non disponibile per l'articolo.");
         }

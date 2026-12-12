@@ -7,36 +7,44 @@ import java.util.Optional;
 
 public interface InventorySerialRepository extends JpaRepository<InventorySerial, Long> {
 
-    Optional<InventorySerial> findByTenantIdAndId(
+    boolean existsByTenantIdAndItemId(Long tenantId, Long itemId);
+
+    Optional<InventorySerial> findByTenantIdAndCompanyIdAndId(
             Long tenantId,
+            Long companyId,
             Long id
     );
 
-    Optional<InventorySerial> findByTenantIdAndItemIdAndId(
+    Optional<InventorySerial> findByTenantIdAndCompanyIdAndItemIdAndId(
             Long tenantId,
+            Long companyId,
             Long itemId,
             Long id
     );
 
-    Optional<InventorySerial> findByTenantIdAndItemIdAndSerialNumber(
+    Optional<InventorySerial> findByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String serialNumber
     );
 
-    boolean existsByTenantIdAndItemIdAndSerialNumber(
+    boolean existsByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String serialNumber
     );
 
-    List<InventorySerial> findByTenantIdAndItemIdOrderBySerialNumberAsc(
+    List<InventorySerial> findByTenantIdAndCompanyIdAndItemIdOrderBySerialNumberAsc(
             Long tenantId,
+            Long companyId,
             Long itemId
     );
 
-    List<InventorySerial> findByTenantIdAndItemIdAndActiveTrueOrderBySerialNumberAsc(
+    List<InventorySerial> findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderBySerialNumberAsc(
             Long tenantId,
+            Long companyId,
             Long itemId
     );
 }

@@ -30,6 +30,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.gestiva.warehouse.uom.entity.UnitOfMeasure;
 import com.gestiva.warehouse.uom.repository.UnitOfMeasureRepository;
+import com.gestiva.warehouse.tracking.repository.InventoryLotRepository;
+import com.gestiva.warehouse.tracking.repository.InventorySerialRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +44,10 @@ public class ItemWebService {
 
     @Autowired
     private TenantRepository tenantRepository;
+    @Autowired
+    private InventoryLotRepository inventoryLotRepository;
+    @Autowired
+    private InventorySerialRepository inventorySerialRepository;
     private final InventoryMovementRepository inventoryMovementRepository;
     private final InventoryLedgerWebService inventoryLedgerWebService;
     private final UnitOfMeasureRepository unitOfMeasureRepository;
@@ -106,6 +112,8 @@ public class ItemWebService {
         form.setUnitOfMeasure(item.getBaseUom().getCode());
         form.setActive(item.isActive());
         form.setTrackStock(item.isTrackStock());
+        form.setTrackingMode(trackingMode(item).name());
+        form.setRequireLotExpiration(item.isTrackExpiration());
         form.setBasePrice(PdfFormatUtils.formatDecimal(item.getBasePrice(),2));
         form.setPurchasePrice(
                 item.getPurchasePrice() == null
@@ -181,8 +189,9 @@ public class ItemWebService {
         }
     }
 
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void update(Long tenantId, Long id, ItemForm form) {
-        Item item = itemRepository.findByTenantIdAndId(tenantId, id)
+        Item item = itemRepository.findByTenantIdAndIdForUpdate(tenantId, id)
                 .orElseThrow(() -> new NotFoundException("Articolo non trovato"));
 
         String code = normalizeCode(form.getCode());
@@ -192,10 +201,45 @@ public class ItemWebService {
                     throw new BusinessException("Esiste già un articolo con questo codice.");
                 });
 
+        if (form.getTrackingMode() != null || form.isTrackLots() || form.isRequireLotExpiration()) {
+            applyTrackingUpdate(tenantId, item, form);
+        }
         applyForm(item, form);
         item.setCode(code);
 
         itemRepository.save(item);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasInventoryTrackingHistory(Long tenantId, Long itemId) {
+        return inventoryMovementRepository.existsByTenantIdAndItemId(tenantId, itemId)
+                || inventoryLotRepository.existsByTenantIdAndItemId(tenantId, itemId)
+                || inventorySerialRepository.existsByTenantIdAndItemId(tenantId, itemId);
+    }
+
+    private void applyTrackingUpdate(Long tenantId, Item item, ItemForm form) {
+        InventoryTrackingType requested = requestedTracking(form);
+        boolean requiresExpiration = form.isRequireLotExpiration();
+        if (requested == trackingMode(item) && requiresExpiration == item.isTrackExpiration()) {
+            return;
+        }
+        requireTrackingSetupAccess(tenantId);
+        if (requested == InventoryTrackingType.NONE && requiresExpiration) {
+            throw new BusinessException("Seleziona Lotti o Numeri di serie per rendere obbligatoria la scadenza.");
+        }
+        if (requested != InventoryTrackingType.NONE && !"PRODUCT".equalsIgnoreCase(
+                form.getItemType() == null ? "" : form.getItemType().trim())) {
+            throw new BusinessException("La tracciabilità di magazzino è riservata ai prodotti.");
+        }
+        if (hasInventoryTrackingHistory(tenantId, item.getId())) {
+            throw new BusinessException("La tracciabilità è bloccata perché l’articolo ha già movimenti, lotti o seriali.");
+        }
+        item.setTrackingType(requested);
+        item.setTrackExpiration(requiresExpiration);
+    }
+
+    private static InventoryTrackingType trackingMode(Item item) {
+        return item.getTrackingType() == null ? InventoryTrackingType.NONE : item.getTrackingType();
     }
 
     private void applyForm(Item item, ItemForm form) {

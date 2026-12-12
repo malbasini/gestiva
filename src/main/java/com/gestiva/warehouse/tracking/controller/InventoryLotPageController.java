@@ -7,6 +7,7 @@ import com.gestiva.warehouse.item.entity.InventoryTrackingType;
 import com.gestiva.warehouse.item.entity.Item;
 import com.gestiva.warehouse.item.repository.ItemRepository;
 import com.gestiva.warehouse.tracking.service.InventoryLotService;
+import com.gestiva.security.company.context.CompanyContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -39,13 +40,16 @@ public class InventoryLotPageController {
     private final TenantRepository tenantRepository;
     private final ItemRepository itemRepository;
     private final InventoryLotService lotService;
+    private final CompanyContext companyContext;
 
     public InventoryLotPageController(TenantContext tenantContext, TenantRepository tenantRepository,
-                                      ItemRepository itemRepository, InventoryLotService lotService) {
+                                      ItemRepository itemRepository, InventoryLotService lotService,
+                                      CompanyContext companyContext) {
         this.tenantContext = tenantContext;
         this.tenantRepository = tenantRepository;
         this.itemRepository = itemRepository;
         this.lotService = lotService;
+        this.companyContext = companyContext;
     }
 
     @GetMapping
@@ -54,7 +58,7 @@ public class InventoryLotPageController {
         Item item = requireItem(itemId);
         populate(model, item);
         if (edit != null) {
-            var lot = lotService.getById(item.getTenantId(), itemId, edit);
+            var lot = lotService.getById(item.getTenantId(), companyContext.requireCurrentCompanyId(), itemId, edit);
             model.addAttribute("editLotId", lot.getId());
             model.addAttribute("lotCode", lot.getLotCode());
             model.addAttribute("productionDate", formatDate(lot.getProductionDate()));
@@ -76,9 +80,9 @@ public class InventoryLotPageController {
             LocalDate productionDate = parseDate(productionDateText, "La data di produzione");
             LocalDate expirationDate = parseDate(expirationDateText, "La data di scadenza");
             if (editLotId == null) {
-                lotService.create(item.getTenantId(), itemId, lotCode, productionDate, expirationDate, notes);
+                lotService.create(item.getTenantId(), companyContext.requireCurrentCompanyId(), itemId, lotCode, productionDate, expirationDate, notes);
             } else {
-                lotService.updateDetails(item.getTenantId(), itemId, editLotId,
+                lotService.updateDetails(item.getTenantId(), companyContext.requireCurrentCompanyId(), itemId, editLotId,
                         productionDate, expirationDate, notes);
             }
             redirect.addFlashAttribute("successMessage", "Lotto salvato.");
@@ -88,16 +92,24 @@ public class InventoryLotPageController {
             model.addAttribute("errorMessage", ex.getMessage());
             model.addAttribute("editLotId", editLotId);
             model.addAttribute("lotCode", editLotId == null ? lotCode
-                    : lotService.getById(item.getTenantId(), itemId, editLotId).getLotCode());
-            model.addAttribute("productionDate", productionDateText);
-            model.addAttribute("expirationDate", expirationDateText);
+                    : lotService.getById(item.getTenantId(), companyContext.requireCurrentCompanyId(), itemId, editLotId).getLotCode());
+            model.addAttribute("productionDate", dateInputValue(productionDateText));
+            model.addAttribute("expirationDate", dateInputValue(expirationDateText));
             model.addAttribute("notes", notes);
             return VIEW;
         }
     }
 
     private static String formatDate(LocalDate date) {
-        return date == null ? "" : ITALIAN_DATE.format(date);
+        return date == null ? "" : date.toString();
+    }
+
+    private static String dateInputValue(String value) {
+        try {
+            return formatDate(parseDate(value, "La data"));
+        } catch (BusinessException ex) {
+            return "";
+        }
     }
 
     private static LocalDate parseDate(String text, String label) {
@@ -128,7 +140,7 @@ public class InventoryLotPageController {
 
     private void populate(Model model, Item item) {
         model.addAttribute("item", item);
-        model.addAttribute("lots", lotService.findAll(item.getTenantId(), item.getId()));
+        model.addAttribute("lots", lotService.findAll(item.getTenantId(), companyContext.requireCurrentCompanyId(), item.getId()));
         model.addAttribute("canCreate", item.isActive() && item.isTrackStock()
                 && item.getTrackingType() == InventoryTrackingType.LOT);
         model.addAttribute("activeMenu", "items");

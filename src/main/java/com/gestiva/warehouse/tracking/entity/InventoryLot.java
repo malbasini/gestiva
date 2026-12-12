@@ -14,6 +14,7 @@ import java.time.LocalDate;
                         name = "uk_inventory_lot_item_code",
                         columnNames = {
                                 "tenant_id",
+                                "company_id",
                                 "item_id",
                                 "lot_code"
                         }
@@ -41,6 +42,17 @@ public class InventoryLot extends TenantAwareEntity {
             )
     )
     private Item item;
+
+    @Column(name = "company_id")
+    private Long companyId;
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
 
     @Column(
             name = "lot_code",

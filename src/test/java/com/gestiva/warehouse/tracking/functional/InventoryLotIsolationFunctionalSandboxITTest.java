@@ -320,12 +320,12 @@ class InventoryLotIsolationFunctionalSandboxITTest {
             assertNotEquals(itemA, ds.itemB());
             assertNotEquals(lotA, ds.lotB());
 
-            var a = lots.findByTenantIdAndItemIdAndLotCode(
-                    tenantA, itemA, "A001"
+            var a = lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
+                    tenantA, null, itemA, "A001"
             ).orElseThrow();
 
-            var b = lots.findByTenantIdAndItemIdAndLotCode(
-                    ds.tenantB(), ds.itemB(), "A001"
+            var b = lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
+                    ds.tenantB(), null, ds.itemB(), "A001"
             ).orElseThrow();
 
             assertEquals(lotA, a.getId());
@@ -355,59 +355,61 @@ class InventoryLotIsolationFunctionalSandboxITTest {
             long la = ds.anagraphic().mainLot("A001");
 
             assertTrue(
-                    lots.findByTenantIdAndId(
-                            ta, ds.lotB()
+                    lots.findByTenantIdAndCompanyIdAndId(
+                            ta, null, ds.lotB()
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndId(
-                            ds.tenantB(), la
+                    lots.findByTenantIdAndCompanyIdAndId(
+                            ds.tenantB(), null, la
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndId(
-                            ta, ds.itemB(), ds.lotB()
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
+                            ta, null, ds.itemB(), ds.lotB()
                     ).isEmpty()
             );
 
             assertFalse(
-                    lots.existsByTenantIdAndItemIdAndLotCode(
-                            ds.tenantB(), ia, "A001"
+                    lots.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
+                            ds.tenantB(), null, ia, "A001"
                     )
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndLotCode(
-                            ta, ds.itemB(), "A001"
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
+                            ta, null, ds.itemB(), "A001"
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
-                            ds.tenantB(), ia
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
+                            ds.tenantB(), null, ia
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             ta,
+                            null,
                             ds.itemB(),
                             V14FixtureFactory.REFERENCE_DATE
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdAndActiveTrue(
-                            ds.tenantB(), ia, la
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
+                            ds.tenantB(), null, ia, la
                     ).isEmpty()
             );
 
             assertEquals(
                     1,
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             ds.tenantB(),
+                            null,
                             ds.itemB(),
                             V14FixtureFactory.REFERENCE_DATE
                     ).size()

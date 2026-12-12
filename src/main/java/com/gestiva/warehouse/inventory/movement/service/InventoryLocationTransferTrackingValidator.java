@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
+import java.time.LocalDate;
 
 /**
  * GESTIVA ERP V2 - OBS-08.
@@ -74,13 +75,20 @@ public class InventoryLocationTransferTrackingValidator {
     )
     public void validateNewPosting(
             Long tenantId,
+            Long companyId,
             Long itemId,
             Long lotId) {
+        validateNewPosting(tenantId, companyId, itemId, lotId, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public void validateNewPosting(Long tenantId, Long companyId, Long itemId, Long lotId, LocalDate deliveryDate) {
 
         // Validazione formale prima di ogni accesso
         // ai repository.
 
         requirePositiveId(tenantId, "Tenant");
+        requirePositiveId(companyId, "Società");
 
         requirePositiveId(itemId, "Articolo");
 
@@ -91,7 +99,7 @@ public class InventoryLocationTransferTrackingValidator {
         // Recupero dell'articolo nel tenant richiesto.
 
         Item item = itemRepository
-                .findByTenantIdAndId(tenantId, itemId)
+                .findByTenantIdAndIdForUpdate(tenantId, itemId)
                 .orElseThrow(() -> new BusinessException(
                         "Articolo non trovato nel tenant."
                 ));
@@ -137,9 +145,7 @@ public class InventoryLocationTransferTrackingValidator {
             case NONE -> validateNone(lotId);
 
             case LOT -> validateLot(
-                    tenantId,
-                    itemId,
-                    lotId
+                    tenantId, companyId, itemId, lotId, deliveryDate
             );
 
             case SERIAL -> throw new BusinessException(
@@ -167,8 +173,9 @@ public class InventoryLocationTransferTrackingValidator {
 
     private void validateLot(
             Long tenantId,
+            Long companyId,
             Long itemId,
-            Long lotId) {
+            Long lotId, LocalDate deliveryDate) {
 
         if (lotId == null) {
 
@@ -182,8 +189,8 @@ public class InventoryLocationTransferTrackingValidator {
         // il lock anagrafico del lotto.
 
         InventoryLot lot = lotRepository
-                .findByTenantIdAndItemIdAndIdForUpdate(
-                        tenantId,
+                .findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
+                        tenantId, companyId,
                         itemId,
                         lotId
                 )
@@ -193,13 +200,13 @@ public class InventoryLocationTransferTrackingValidator {
                 ));
 
         // Controlli difensivi sul risultato del repository.
-        // Il lotto e' anagrafico a livello tenant/articolo.
         // La disponibilita per company/warehouse/location
         // viene verificata successivamente.
 
         Item lotItem = lot.getItem();
 
         if (!Objects.equals(lotId, lot.getId())
+                || !Objects.equals(companyId, lot.getCompanyId())
                 || !Objects.equals(
                         tenantId,
                         lot.getTenantId()
@@ -216,7 +223,7 @@ public class InventoryLocationTransferTrackingValidator {
 
             throw new BusinessException(
                     "Lotto fuori dal contesto "
-                    + "tenant/articolo richiesto."
+                    + "tenant/società/articolo richiesto."
             );
         }
 
@@ -229,13 +236,10 @@ public class InventoryLocationTransferTrackingValidator {
             );
         }
 
-        // Non applicare filtri di scadenza.
-        // Un lotto scaduto ma attivo puo essere spostato
-        // fisicamente, ad esempio verso un'ubicazione
-        // dedicata alla quarantena.
-
-        // Nessuna mutazione delle entita recuperate.
-        // Nessuna scrittura nei repository.
+        if (deliveryDate != null && lot.getExpirationDate() != null
+                && lot.getExpirationDate().isBefore(deliveryDate)) {
+            throw new BusinessException("Il lotto " + lot.getLotCode() + " è scaduto alla data del DDT.");
+        }
     }
 
     private static void requirePositiveId(

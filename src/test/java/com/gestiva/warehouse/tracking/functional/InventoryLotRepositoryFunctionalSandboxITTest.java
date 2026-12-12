@@ -191,45 +191,48 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
 
             assertEquals(
                     id,
-                    lots.findByTenantIdAndId(
-                            ds.tenantId(), id
+                    lots.findByTenantIdAndCompanyIdAndId(
+                            ds.tenantId(), null, id
                     ).orElseThrow().getId()
             );
 
             assertEquals(
                     id,
-                    lots.findByTenantIdAndItemIdAndId(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             id
                     ).orElseThrow().getId()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndId(
-                            ABSENT, id
+                    lots.findByTenantIdAndCompanyIdAndId(
+                            ABSENT, null, id
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndId(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
                             ds.tenantId(),
+                            null,
                             ds.secondaryItemId(),
                             id
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndId(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
                             ABSENT,
+                            null,
                             ds.mainItemId(),
                             id
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndId(
-                            ds.tenantId(), ABSENT
+                    lots.findByTenantIdAndCompanyIdAndId(
+                            ds.tenantId(), null, ABSENT
                     ).isEmpty()
             );
         });
@@ -245,40 +248,45 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
 
             assertEquals(
                     ds.mainLot("A001"),
-                    lots.findByTenantIdAndItemIdAndLotCode(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             "A001"
                     ).orElseThrow().getId()
             );
 
             assertTrue(
-                    lots.existsByTenantIdAndItemIdAndLotCode(
+                    lots.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             "A001"
                     )
             );
 
             assertFalse(
-                    lots.existsByTenantIdAndItemIdAndLotCode(
+                    lots.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ABSENT,
+                            null,
                             ds.mainItemId(),
                             "A001"
                     )
             );
 
             assertFalse(
-                    lots.existsByTenantIdAndItemIdAndLotCode(
+                    lots.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ds.tenantId(),
+                            null,
                             ds.secondaryItemId(),
                             "A003"
                     )
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndLotCode(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             "NOT-FOUND"
                     ).isEmpty()
@@ -300,16 +308,17 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
                             "A006", "A007", "A008"
                     ),
                     codes(
-                            lots.findByTenantIdAndItemIdOrderByLotCodeAsc(
+                            lots.findByTenantIdAndCompanyIdAndItemIdOrderByLotCodeAsc(
                                     ds.tenantId(),
+                                    null,
                                     ds.mainItemId()
                             )
                     )
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdOrderByLotCodeAsc(
-                            ABSENT, ds.mainItemId()
+                    lots.findByTenantIdAndCompanyIdAndItemIdOrderByLotCodeAsc(
+                            ABSENT, null, ds.mainItemId()
                     ).isEmpty()
             );
         });
@@ -329,16 +338,18 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
                             "A004", "A007", "A008"
                     ),
                     codes(
-                            lots.findByTenantIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
+                            lots.findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
                                     ds.tenantId(),
+                                    null,
                                     ds.mainItemId()
                             )
                     )
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdAndActiveTrue(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A006")
                     ).isEmpty()
@@ -346,24 +357,27 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
 
             // Un lotto scaduto puo' essere ancora attivo.
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdAndActiveTrue(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A004")
                     ).isPresent()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdAndActiveTrue(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
                             ds.tenantId(),
+                            null,
                             ds.secondaryItemId(),
                             ds.mainLot("A001")
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdAndActiveTrue(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
                             ABSENT,
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A001")
                     ).isEmpty()
@@ -382,8 +396,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertEquals(
                     List.of("A004"),
                     codes(
-                            lots.findByTenantIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
+                            lots.findByTenantIdAndCompanyIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
                                     ds.tenantId(),
+                                    null,
                                     REFERENCE
                             )
                     )
@@ -392,16 +407,17 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertEquals(
                     List.of("A004", "A007"),
                     codes(
-                            lots.findByTenantIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
+                            lots.findByTenantIdAndCompanyIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
                                     ds.tenantId(),
+                                    null,
                                     REFERENCE.plusDays(1)
                             )
                     )
             );
 
             assertTrue(
-                    lots.findByTenantIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
-                            ABSENT, REFERENCE
+                    lots.findByTenantIdAndCompanyIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
+                            ABSENT, null, REFERENCE
                     ).isEmpty()
             );
 
@@ -420,8 +436,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertEquals(
                     List.of("A010", "A004"),
                     codes(
-                            lots.findByTenantIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
+                            lots.findByTenantIdAndCompanyIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
                                     ds.tenantId(),
+                                    null,
                                     REFERENCE
                             )
                     )
@@ -443,8 +460,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
                             "A007", "A008"
                     ),
                     codes(
-                            lots.findActiveUnexpiredLotsByTenantAndItem(
+                            lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                                     ds.tenantId(),
+                                    null,
                                     ds.mainItemId(),
                                     REFERENCE
                             )
@@ -454,8 +472,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertEquals(
                     List.of("A001", "A002", "A003", "A008"),
                     codes(
-                            lots.findActiveUnexpiredLotsByTenantAndItem(
+                            lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                                     ds.tenantId(),
+                                    null,
                                     ds.mainItemId(),
                                     REFERENCE.plusDays(1)
                             )
@@ -463,24 +482,27 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             );
 
             assertTrue(
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             null
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             ABSENT,
+                            null,
                             ds.mainItemId(),
                             REFERENCE
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             ds.tenantId(),
+                            null,
                             ABSENT,
                             REFERENCE
                     ).isEmpty()
@@ -499,8 +521,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertEquals(
                     List.of("A001", "A005", "A009"),
                     codes(
-                            lots.findActiveUnexpiredLotsByTenantAndItem(
+                            lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                                     ds.tenantId(),
+                                    null,
                                     ds.secondaryItemId(),
                                     REFERENCE
                             )
@@ -510,8 +533,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertEquals(
                     List.of("A005", "A009"),
                     codes(
-                            lots.findActiveUnexpiredLotsByTenantAndItem(
+                            lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                                     ds.tenantId(),
+                                    null,
                                     ds.secondaryItemId(),
                                     LocalDate.of(2028, 1, 1)
                             )
@@ -519,8 +543,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             );
 
             InventoryLot withoutDates =
-                    lots.findByTenantIdAndItemIdAndId(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
                             ds.tenantId(),
+                            null,
                             ds.secondaryItemId(),
                             ds.secondaryLot("A009")
                     ).orElseThrow();
@@ -529,8 +554,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             assertNull(withoutDates.getExpirationDate());
 
             InventoryLot withoutProduction =
-                    lots.findByTenantIdAndItemIdAndId(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A008")
                     ).orElseThrow();
@@ -580,15 +606,17 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             var ds = factory.createDataset(lots);
 
             InventoryLot main =
-                    lots.findByTenantIdAndItemIdAndLotCode(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             "A001"
                     ).orElseThrow();
 
             InventoryLot secondary =
-                    lots.findByTenantIdAndItemIdAndLotCode(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                             ds.tenantId(),
+                            null,
                             ds.secondaryItemId(),
                             "A001"
                     ).orElseThrow();
@@ -654,8 +682,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             var ds = factory.createDataset(lots);
 
             InventoryLot active =
-                    lots.findByTenantIdAndItemIdAndIdForUpdate(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A001")
                     ).orElseThrow();
@@ -666,8 +695,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             );
 
             InventoryLot inactive =
-                    lots.findByTenantIdAndItemIdAndIdForUpdate(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                             ds.tenantId(),
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A006")
                     ).orElseThrow();
@@ -680,16 +710,18 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdForUpdate(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                             ds.tenantId(),
+                            null,
                             ds.secondaryItemId(),
                             ds.mainLot("A001")
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdForUpdate(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                             ABSENT,
+                            null,
                             ds.mainItemId(),
                             ds.mainLot("A001")
                     ).isEmpty()
@@ -712,8 +744,9 @@ class InventoryLotRepositoryFunctionalSandboxITTest {
                     var ds = factory.createDataset(lots);
 
                     assertTrue(
-                            lots.findByTenantIdAndId(
+                            lots.findByTenantIdAndCompanyIdAndId(
                                     ds.tenantId(),
+                                    null,
                                     ds.mainLot("A001")
                             ).isPresent()
                     );

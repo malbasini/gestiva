@@ -26,6 +26,7 @@ import static org.mockito.Mockito.*;
 class InventorySerialServiceTest {
 
     private static final Long TENANT_ID = 2L;
+    private static final Long COMPANY_ID = 4L;
     private static final Long ITEM_ID = 10L;
     private static final Long SERIAL_ID = 20L;
 
@@ -64,7 +65,7 @@ class InventorySerialServiceTest {
 
     private void configureItem() {
 
-        when(itemRepository.findByTenantIdAndId(
+        when(itemRepository.findByTenantIdAndIdForUpdate(
                 TENANT_ID,
                 ITEM_ID
         )).thenReturn(Optional.of(item));
@@ -81,6 +82,7 @@ class InventorySerialServiceTest {
         InventorySerial serial = new InventorySerial();
 
         serial.setTenantId(TENANT_ID);
+        serial.setCompanyId(COMPANY_ID);
         serial.setItem(item);
         serial.setSerialNumber("SN10001");
         serial.setManufacturingDate(MANUFACTURING_DATE);
@@ -102,6 +104,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 " sn10001 ",
                 MANUFACTURING_DATE,
@@ -132,6 +135,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001",
                 MANUFACTURING_DATE,
@@ -150,6 +154,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001",
                 null,
@@ -168,6 +173,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001",
                 null,
@@ -184,6 +190,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         null,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -201,6 +208,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         null,
                         "SN10001",
                         null,
@@ -215,7 +223,7 @@ class InventorySerialServiceTest {
     @Test
     void create_shouldRejectItemFromAnotherTenant() {
 
-        when(itemRepository.findByTenantIdAndId(
+        when(itemRepository.findByTenantIdAndIdForUpdate(
                 TENANT_ID,
                 ITEM_ID
         )).thenReturn(Optional.empty());
@@ -223,6 +231,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -243,6 +252,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -263,6 +273,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -283,6 +294,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -303,6 +315,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -322,6 +335,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "   ",
                         null,
@@ -341,6 +355,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         null,
                         null,
@@ -360,6 +375,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "A".repeat(151),
                         null,
@@ -381,6 +397,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 serialNumber,
                 null,
@@ -399,6 +416,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         EXPIRATION_DATE,
@@ -419,6 +437,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         MANUFACTURING_DATE,
@@ -440,6 +459,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001",
                 MANUFACTURING_DATE,
@@ -458,6 +478,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN10001",
                         null,
@@ -477,6 +498,7 @@ class InventorySerialServiceTest {
 
         InventorySerial result = service.create(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001",
                 null,
@@ -492,8 +514,9 @@ class InventorySerialServiceTest {
 
         configureItem();
 
-        when(serialRepository.existsByTenantIdAndItemIdAndSerialNumber(
+        when(serialRepository.existsByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001"
         )).thenReturn(true);
@@ -501,6 +524,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.create(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "sn10001",
                         null,
@@ -521,14 +545,16 @@ class InventorySerialServiceTest {
 
         InventorySerial serial = createSerialFixture();
 
-        when(serialRepository.findByTenantIdAndItemIdAndId(
+        when(serialRepository.findByTenantIdAndCompanyIdAndItemIdAndId(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 SERIAL_ID
         )).thenReturn(Optional.of(serial));
 
         InventorySerial result = service.getById(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 SERIAL_ID
         );
@@ -539,8 +565,9 @@ class InventorySerialServiceTest {
     @Test
     void getById_shouldRejectMissingSerial() {
 
-        when(serialRepository.findByTenantIdAndItemIdAndId(
+        when(serialRepository.findByTenantIdAndCompanyIdAndItemIdAndId(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 SERIAL_ID
         )).thenReturn(Optional.empty());
@@ -548,6 +575,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         SERIAL_ID
                 )
@@ -560,6 +588,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         null
                 )
@@ -574,6 +603,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         null,
+                        COMPANY_ID,
                         ITEM_ID,
                         SERIAL_ID
                 )
@@ -588,6 +618,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getById(
                         TENANT_ID,
+                        COMPANY_ID,
                         null,
                         SERIAL_ID
                 )
@@ -605,14 +636,16 @@ class InventorySerialServiceTest {
 
         InventorySerial serial = createSerialFixture();
 
-        when(serialRepository.findByTenantIdAndItemIdAndSerialNumber(
+        when(serialRepository.findByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN10001"
         )).thenReturn(Optional.of(serial));
 
         InventorySerial result = service.getBySerialNumber(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 " sn10001 "
         );
@@ -623,8 +656,9 @@ class InventorySerialServiceTest {
     @Test
     void getBySerialNumber_shouldRejectMissingSerial() {
 
-        when(serialRepository.findByTenantIdAndItemIdAndSerialNumber(
+        when(serialRepository.findByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID,
                 "SN99999"
         )).thenReturn(Optional.empty());
@@ -632,6 +666,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getBySerialNumber(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         "SN99999"
                 )
@@ -644,6 +679,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.getBySerialNumber(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID,
                         " "
                 )
@@ -661,13 +697,15 @@ class InventorySerialServiceTest {
 
         InventorySerial serial = createSerialFixture();
 
-        when(serialRepository.findByTenantIdAndItemIdOrderBySerialNumberAsc(
+        when(serialRepository.findByTenantIdAndCompanyIdAndItemIdOrderBySerialNumberAsc(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID
         )).thenReturn(List.of(serial));
 
         List<InventorySerial> result = service.findAll(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID
         );
 
@@ -681,13 +719,15 @@ class InventorySerialServiceTest {
         InventorySerial serial = createSerialFixture();
 
         when(serialRepository
-                .findByTenantIdAndItemIdAndActiveTrueOrderBySerialNumberAsc(
+                .findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderBySerialNumberAsc(
                         TENANT_ID,
+                        COMPANY_ID,
                         ITEM_ID
                 )).thenReturn(List.of(serial));
 
         List<InventorySerial> result = service.findActive(
                 TENANT_ID,
+                COMPANY_ID,
                 ITEM_ID
         );
 
@@ -701,6 +741,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.findAll(
                         TENANT_ID,
+                        COMPANY_ID,
                         null
                 )
         );
@@ -714,6 +755,7 @@ class InventorySerialServiceTest {
         assertThrows(BusinessException.class, () ->
                 service.findActive(
                         null,
+                        COMPANY_ID,
                         ITEM_ID
                 )
         );

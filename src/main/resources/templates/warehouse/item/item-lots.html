@@ -40,7 +40,10 @@
                             <td th:text="${lot.expirationDate == null ? '—' : #temporals.format(lot.expirationDate, 'dd/MM/yyyy')}"></td>
                             <td th:text="${lot.active ? 'Attivo' : 'Inattivo'}"></td>
                             <td th:text="${lot.notes ?: '—'}"></td>
-                            <td><a th:href="@{/items/{id}/lots(id=${item.id},edit=${lot.id})}">Modifica dati</a></td>
+                            <td class="link-actions">
+                                <a th:href="@{/inventory/lots/{id}(id=${lot.id})}">Tracciabilità</a>
+                                <a th:href="@{/items/{id}/lots(id=${item.id},edit=${lot.id})}">Modifica dati</a>
+                            </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(lots)}"><td colspan="6">Nessun lotto registrato.</td></tr>
                         </tbody>
@@ -59,13 +62,11 @@
                         </div>
                         <div class="form-field">
                             <label for="productionDate">Data di produzione</label>
-                            <input id="productionDate" name="productionDate" type="text" inputmode="numeric"
-                                   placeholder="gg/mm/aaaa" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" th:value="${productionDate}"/>
+                            <input id="productionDate" name="productionDate" type="date" th:value="${productionDate}"/>
                         </div>
                         <div class="form-field">
                             <label for="expirationDate">Data di scadenza</label>
-                            <input id="expirationDate" name="expirationDate" type="text" inputmode="numeric"
-                                   placeholder="gg/mm/aaaa" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+                            <input id="expirationDate" name="expirationDate" type="date"
                                    th:value="${expirationDate}" th:required="${item.trackExpiration}"/>
                         </div>
                         <div class="form-field full">

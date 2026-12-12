@@ -131,8 +131,8 @@ public class DeliveryNoteDetailWebService {
             l.setLotCodes(deliveryNoteLineLotRepository.findAllocationsByDeliveryLine(tenantId, companyId, line.getId())
                     .stream()
                     .map(allocation -> {
-                        String lotCode = inventoryLotRepository.findByTenantIdAndItemIdAndId(
-                                        tenantId, allocation.getItemId(), allocation.getLotId())
+                        String lotCode = inventoryLotRepository.findByTenantIdAndCompanyIdAndItemIdAndId(
+                                        tenantId, companyId, allocation.getItemId(), allocation.getLotId())
                                 .map(InventoryLot::getLotCode)
                                 .orElse(String.valueOf(allocation.getLotId()));
                         String baseUnit = line.getBaseUomCode();

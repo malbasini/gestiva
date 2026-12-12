@@ -51,10 +51,7 @@ public final class GoodsReceiptPartialLineFactory {
         // Verifica nuovamente la quadratura FIFO anche
         // quando PlannedLine proviene da un altro chiamante.
         BigDecimal checkedUnitCost =
-                GoodsReceiptFifoCostReconciler.reconcile(
-                        planned.quantityReceived(),
-                        planned.totalCost()
-                );
+                planned.checkedUnitCost();
 
         if (planned.unitCost() == null
                 || checkedUnitCost.compareTo(

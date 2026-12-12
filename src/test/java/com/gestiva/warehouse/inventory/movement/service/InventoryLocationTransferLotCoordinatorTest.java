@@ -414,7 +414,7 @@ class InventoryLocationTransferLotCoordinatorTest {
                 );
 
         order.verify(f.validator)
-                .validateNewPosting(TENANT, ITEM, null);
+                .validateNewPosting(TENANT, COMPANY, ITEM, null);
 
         order.verify(f.writer)
                 .write(
@@ -440,7 +440,7 @@ class InventoryLocationTransferLotCoordinatorTest {
         doThrow(new BusinessException(
                 "Tracking non consentito."
         )).when(f.validator)
-                .validateNewPosting(TENANT, ITEM, null);
+                .validateNewPosting(TENANT, COMPANY, ITEM, null);
 
         BusinessException failure = assertThrows(
                 BusinessException.class,
@@ -492,7 +492,7 @@ class InventoryLocationTransferLotCoordinatorTest {
                 );
 
         order.verify(f.validator)
-                .validateNewPosting(TENANT, ITEM, LOT);
+                .validateNewPosting(TENANT, COMPANY, ITEM, LOT);
 
         order.verify(f.writer)
                 .write(

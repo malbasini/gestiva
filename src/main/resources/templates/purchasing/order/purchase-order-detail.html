@@ -249,6 +249,23 @@
             </div>
           </fieldset>
 
+          <fieldset class="mb-3" th:each="row : ${receiptSerialRows}" data-serial-receipt-row
+                    th:attr="data-line-id=${row.lineId},data-base-quantity=${row.baseQuantity}">
+            <legend class="fs-6 fw-semibold" th:text="|${row.itemCode} · Riga ${row.lineNo} · Numeri di serie|">Numeri di serie</legend>
+            <div class="form-text mb-2">
+              Inserisci un seriale registrato per riga di testo. Puoi registrarlo prima nell’<a
+                th:href="@{/items/{id}/serials(id=${row.itemId})}" target="_blank" rel="noopener">anagrafica seriali</a>.
+            </div>
+            <label class="form-label" th:for="|full_serialrcv_${row.lineId}|">Seriali per l’ubicazione predefinita</label>
+            <textarea class="form-control" rows="3" th:id="|full_serialrcv_${row.lineId}|"
+                      th:name="|serialrcv_${row.lineId}_0|"></textarea>
+            <div class="d-grid gap-2 my-2" data-serial-destinations></div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-add-serial-destination disabled>
+              Aggiungi ubicazione
+            </button>
+            <div class="form-text" data-serial-receipt-status role="status"></div>
+          </fieldset>
+
           <div class="mb-3" th:each="lotRow : ${receiptLotRows}">
             <label class="form-label"
                    th:for="|lot_${lotRow.lineId}|"
@@ -421,6 +438,23 @@
             </div>
           </fieldset>
 
+          <fieldset class="mb-3" th:each="row : ${partialSerialRows}" data-serial-receipt-row
+                    th:attr="data-line-id=${row.lineId},data-base-quantity=${row.baseQuantity}">
+            <legend class="fs-6 fw-semibold" th:text="|${row.itemCode} · Riga ${row.lineNo} · Numeri di serie|">Numeri di serie</legend>
+            <div class="form-text mb-2">
+              Inserisci un seriale registrato per riga di testo. Puoi registrarlo prima nell’<a
+                th:href="@{/items/{id}/serials(id=${row.itemId})}" target="_blank" rel="noopener">anagrafica seriali</a>.
+            </div>
+            <label class="form-label" th:for="|partial_serialrcv_${row.lineId}|">Seriali per l’ubicazione predefinita</label>
+            <textarea class="form-control" rows="3" th:id="|partial_serialrcv_${row.lineId}|"
+                      th:name="|serialrcv_${row.lineId}_0|"></textarea>
+            <div class="d-grid gap-2 my-2" data-serial-destinations></div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-add-serial-destination disabled>
+              Aggiungi ubicazione
+            </button>
+            <div class="form-text" data-serial-receipt-status role="status"></div>
+          </fieldset>
+
           <div class="alert alert-warning"
                th:if="${#lists.isEmpty(warehouseOptions)}">
             Non sono disponibili magazzini attivi
@@ -502,6 +536,81 @@
         refreshPutawayFields();
     }
 
+    function connectSerialFields(warehouseId, locationId, partial) {
+        const warehouse = document.getElementById(warehouseId);
+        if (!warehouse) {
+            return;
+        }
+
+        const location = document.getElementById(locationId);
+        for (const row of warehouse.form.querySelectorAll("[data-serial-receipt-row]")) {
+            const add = row.querySelector("[data-add-serial-destination]");
+            const destinations = row.querySelector("[data-serial-destinations]");
+            const status = row.querySelector("[data-serial-receipt-status]");
+            const quantity = partial ? warehouse.form.elements.namedItem("quantity_" + row.dataset.lineId) : null;
+            const defaultSerials = row.querySelector("textarea");
+
+            function updateCount() {
+                const expected = Number(quantity?.value || (partial ? 0 : row.dataset.baseQuantity));
+                const count = Array.from(row.querySelectorAll("textarea")).reduce((total, input) =>
+                    total + input.value.split(/\r?\n/).filter(line => line.trim()).length, 0);
+                status.textContent = count + " seriali inseriti su " + expected + " unità base da ricevere.";
+            }
+
+            function activeLocations() {
+                return Array.from(location.querySelectorAll("option[data-warehouse-id]"))
+                    .filter(option => option.dataset.warehouseId === warehouse.value);
+            }
+
+            add.addEventListener("click", () => {
+                const group = document.createElement("div");
+                group.className = "border rounded p-2";
+                const label = document.createElement("label");
+                label.className = "form-label w-100";
+                label.textContent = "Ubicazione dei seriali";
+                const choice = document.createElement("select");
+                choice.className = "form-select";
+                choice.required = true;
+                choice.add(new Option("Seleziona un’ubicazione", ""));
+                for (const option of activeLocations()) {
+                    choice.add(new Option(option.textContent.trim(), option.value));
+                }
+                label.append(choice);
+                const serials = document.createElement("textarea");
+                serials.className = "form-control mb-2";
+                serials.rows = 3;
+                serials.required = true;
+                serials.setAttribute("aria-label", "Numeri di serie per questa ubicazione");
+                choice.addEventListener("change", () => {
+                    serials.name = choice.value ? "serialrcv_" + row.dataset.lineId + "_" + choice.value : "";
+                });
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "btn btn-sm btn-outline-secondary";
+                remove.textContent = "Rimuovi ubicazione";
+                remove.addEventListener("click", () => {
+                    group.remove();
+                    updateCount();
+                });
+                group.append(label, serials, remove);
+                destinations.append(group);
+                choice.focus();
+            });
+
+            function refreshLocations() {
+                destinations.replaceChildren();
+                add.disabled = !warehouse.value || activeLocations().length === 0;
+                defaultSerials.disabled = !warehouse.value;
+                updateCount();
+            }
+
+            row.addEventListener("input", updateCount);
+            quantity?.addEventListener("input", updateCount);
+            warehouse.addEventListener("change", refreshLocations);
+            refreshLocations();
+        }
+    }
+
     function initializeReceiptLocations() {
         connectPutawayFields("receiveWarehouseId");
         connectPutawayFields("partialWarehouseId");
@@ -514,6 +623,8 @@
             "partialWarehouseId",
             "partialLocationId"
         );
+        connectSerialFields("receiveWarehouseId", "receiveLocationId", false);
+        connectSerialFields("partialWarehouseId", "partialLocationId", true);
     }
 
     if (document.readyState === "loading") {

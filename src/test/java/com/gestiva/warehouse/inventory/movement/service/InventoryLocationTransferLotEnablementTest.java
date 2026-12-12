@@ -111,7 +111,7 @@ class InventoryLocationTransferLotEnablementTest {
             );
 
         order.verify(f.validator)
-            .validateNewPosting(T,I,L);
+            .validateNewPosting(T, C,I,L);
 
         order.verify(f.writer)
             .write(
@@ -275,7 +275,7 @@ class InventoryLocationTransferLotEnablementTest {
         doThrow(new BusinessException(
             "Tracking corrente non disponibile."))
             .when(f.validator)
-            .validateNewPosting(T,I,L);
+            .validateNewPosting(T, C,I,L);
 
         Long result=assertDoesNotThrow(
             ()->f.postV14(L,S));

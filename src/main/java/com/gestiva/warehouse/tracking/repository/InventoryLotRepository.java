@@ -12,41 +12,50 @@ import java.util.Optional;
 
 public interface InventoryLotRepository extends JpaRepository<InventoryLot, Long> {
 
-    Optional<InventoryLot> findByTenantIdAndId(
+    boolean existsByTenantIdAndItemId(Long tenantId, Long itemId);
+
+    Optional<InventoryLot> findByTenantIdAndCompanyIdAndId(
             Long tenantId,
+            Long companyId,
             Long id
     );
 
-    Optional<InventoryLot> findByTenantIdAndItemIdAndId(
+    Optional<InventoryLot> findByTenantIdAndCompanyIdAndItemIdAndId(
             Long tenantId,
+            Long companyId,
             Long itemId,
             Long id
     );
 
-    Optional<InventoryLot> findByTenantIdAndItemIdAndLotCode(
+    Optional<InventoryLot> findByTenantIdAndCompanyIdAndItemIdAndLotCode(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String lotCode
     );
 
-    boolean existsByTenantIdAndItemIdAndLotCode(
+    boolean existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String lotCode
     );
 
-    List<InventoryLot> findByTenantIdAndItemIdOrderByLotCodeAsc(
+    List<InventoryLot> findByTenantIdAndCompanyIdAndItemIdOrderByLotCodeAsc(
             Long tenantId,
+            Long companyId,
             Long itemId
     );
 
-    List<InventoryLot> findByTenantIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
+    List<InventoryLot> findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
             Long tenantId,
+            Long companyId,
             Long itemId
     );
 
-    List<InventoryLot> findByTenantIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
+    List<InventoryLot> findByTenantIdAndCompanyIdAndExpirationDateBeforeAndActiveTrueOrderByExpirationDateAsc(
             Long tenantId,
+            Long companyId,
             LocalDate expirationDate
     );
 
@@ -70,11 +79,13 @@ public interface InventoryLotRepository extends JpaRepository<InventoryLot, Long
             select l
             from InventoryLot l
             where l.tenantId = :tenantId
+              and l.companyId = :companyId
               and l.item.id = :itemId
               and l.id = :lotId
             """)
-    Optional<InventoryLot> findByTenantIdAndItemIdAndIdForUpdate(
+    Optional<InventoryLot> findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
             @Param("tenantId") Long tenantId,
+            @Param("companyId") Long companyId,
             @Param("itemId") Long itemId,
             @Param("lotId") Long lotId
     );
@@ -83,8 +94,9 @@ public interface InventoryLotRepository extends JpaRepository<InventoryLot, Long
      * Recupera un lotto attivo appartenente all'articolo.
      * Non verifica disponibilita, produzione o scadenza.
      */
-    Optional<InventoryLot> findByTenantIdAndItemIdAndIdAndActiveTrue(
+    Optional<InventoryLot> findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
             Long tenantId,
+            Long companyId,
             Long itemId,
             Long id
     );
@@ -102,6 +114,7 @@ public interface InventoryLotRepository extends JpaRepository<InventoryLot, Long
             select l
             from InventoryLot l
             where l.tenantId = :tenantId
+              and l.companyId = :companyId
               and l.item.id = :itemId
               and l.active = true
               and :referenceDate is not null
@@ -111,8 +124,9 @@ public interface InventoryLotRepository extends JpaRepository<InventoryLot, Long
               )
             order by l.lotCode asc, l.id asc
             """)
-    List<InventoryLot> findActiveUnexpiredLotsByTenantAndItem(
+    List<InventoryLot> findActiveUnexpiredLotsByTenantAndCompanyAndItem(
             @Param("tenantId") Long tenantId,
+            @Param("companyId") Long companyId,
             @Param("itemId") Long itemId,
             @Param("referenceDate") LocalDate referenceDate
     );

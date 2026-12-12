@@ -35,6 +35,7 @@ class InventoryLocationTransferTrackingContractTest {
             + "InventoryLocationTransferTrackingValidator";
 
     private static final Long TENANT = 2L;
+    private static final Long COMPANY = 4L;
     private static final Long ITEM = 20L;
     private static final Long LOT = 100L;
 
@@ -71,6 +72,7 @@ class InventoryLocationTransferTrackingContractTest {
 
             return validatorClass().getMethod(
                     "validateNewPosting",
+                    Long.class,
                     Long.class,
                     Long.class,
                     Long.class
@@ -123,7 +125,7 @@ class InventoryLocationTransferTrackingContractTest {
 
             method.invoke(
                     validator(),
-                    tenant,
+                    tenant, COMPANY,
                     item,
                     lot
             );
@@ -184,7 +186,7 @@ class InventoryLocationTransferTrackingContractTest {
                 true
         );
 
-        when(items.findByTenantIdAndId(TENANT, ITEM))
+        when(items.findByTenantIdAndIdForUpdate(TENANT, ITEM))
                 .thenReturn(Optional.of(item));
 
         return item;
@@ -199,6 +201,7 @@ class InventoryLocationTransferTrackingContractTest {
         InventoryLot lot = mock(InventoryLot.class);
 
         when(lot.getId()).thenReturn(LOT);
+        when(lot.getCompanyId()).thenReturn(COMPANY);
         when(lot.getTenantId()).thenReturn(tenant);
         when(lot.getItem()).thenReturn(item);
         when(lot.isActive()).thenReturn(active);
@@ -212,8 +215,9 @@ class InventoryLocationTransferTrackingContractTest {
     private void repositoryReturns(
             InventoryLot lot) {
 
-        when(lots.findByTenantIdAndItemIdAndIdForUpdate(
+        when(lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                 TENANT,
+                COMPANY,
                 ITEM,
                 LOT
         )).thenReturn(Optional.of(lot));
@@ -255,7 +259,7 @@ class InventoryLocationTransferTrackingContractTest {
         );
 
         verify(items, atLeastOnce())
-                .findByTenantIdAndId(TENANT, ITEM);
+                .findByTenantIdAndIdForUpdate(TENANT, ITEM);
 
         verifyNoInteractions(lots);
     }
@@ -303,11 +307,11 @@ class InventoryLocationTransferTrackingContractTest {
         var order = inOrder(items, lots);
 
         order.verify(items)
-                .findByTenantIdAndId(TENANT, ITEM);
+                .findByTenantIdAndIdForUpdate(TENANT, ITEM);
 
         order.verify(lots)
-                .findByTenantIdAndItemIdAndIdForUpdate(
-                        TENANT, ITEM, LOT
+                .findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
+                        TENANT, COMPANY, ITEM, LOT
                 );
 
         verifyNoMoreInteractions(lots);
@@ -318,15 +322,15 @@ class InventoryLocationTransferTrackingContractTest {
 
         configuredItem(InventoryTrackingType.LOT);
 
-        when(lots.findByTenantIdAndItemIdAndIdForUpdate(
-                TENANT, ITEM, LOT
+        when(lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
+                TENANT, COMPANY, ITEM, LOT
         )).thenReturn(Optional.empty());
 
         reject(TENANT, ITEM, LOT);
 
         verify(lots)
-                .findByTenantIdAndItemIdAndIdForUpdate(
-                        TENANT, ITEM, LOT
+                .findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
+                        TENANT, COMPANY, ITEM, LOT
                 );
     }
 
@@ -399,8 +403,8 @@ class InventoryLocationTransferTrackingContractTest {
         );
 
         verify(lots)
-                .findByTenantIdAndItemIdAndIdForUpdate(
-                        TENANT, ITEM, LOT
+                .findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
+                        TENANT, COMPANY, ITEM, LOT
                 );
     }
 
@@ -418,7 +422,7 @@ class InventoryLocationTransferTrackingContractTest {
     @Test
     void VAL_12_missingItemIsRejected() {
 
-        when(items.findByTenantIdAndId(TENANT, ITEM))
+        when(items.findByTenantIdAndIdForUpdate(TENANT, ITEM))
                 .thenReturn(Optional.empty());
 
         reject(TENANT, ITEM, LOT);
@@ -437,7 +441,7 @@ class InventoryLocationTransferTrackingContractTest {
                 true
         );
 
-        when(items.findByTenantIdAndId(TENANT, ITEM))
+        when(items.findByTenantIdAndIdForUpdate(TENANT, ITEM))
                 .thenReturn(Optional.of(item));
 
         reject(TENANT, ITEM, LOT);
@@ -456,7 +460,7 @@ class InventoryLocationTransferTrackingContractTest {
                 false
         );
 
-        when(items.findByTenantIdAndId(TENANT, ITEM))
+        when(items.findByTenantIdAndIdForUpdate(TENANT, ITEM))
                 .thenReturn(Optional.of(item));
 
         reject(TENANT, ITEM, null);

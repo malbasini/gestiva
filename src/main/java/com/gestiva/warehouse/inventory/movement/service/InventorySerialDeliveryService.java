@@ -56,10 +56,10 @@ public class InventorySerialDeliveryService {
         for (Long serialId : serialIds.stream().sorted().toList()) {
             var serial = jdbc.query("""
                     SELECT serial_number, active, manufacturing_date, expiration_date
-                    FROM inventory_serial WHERE tenant_id = ? AND item_id = ? AND id = ? FOR UPDATE
+                    FROM inventory_serial WHERE tenant_id = ? AND company_id = ? AND item_id = ? AND id = ? FOR UPDATE
                     """, (row, index) -> new Serial(row.getString("serial_number"), row.getBoolean("active"),
                     row.getObject("manufacturing_date", LocalDate.class),
-                    row.getObject("expiration_date", LocalDate.class)), tenantId, line.getItemId(), serialId)
+                    row.getObject("expiration_date", LocalDate.class)), tenantId, companyId, line.getItemId(), serialId)
                     .stream().findFirst()
                     .orElseThrow(() -> new BusinessException("Il numero di serie non appartiene all’articolo della riga DDT."));
             LocalDate date = note.getDdtDate();
@@ -109,7 +109,7 @@ public class InventorySerialDeliveryService {
                 SELECT s.id, s.serial_number FROM inventory_serial_stock stock
                 JOIN inventory_serial s ON s.id = stock.serial_id
                 JOIN inventory_movement m ON m.id = COALESCE(stock.current_movement_id, stock.inbound_movement_id)
-                    AND m.tenant_id = s.tenant_id AND m.item_id = s.item_id
+                    AND m.tenant_id = s.tenant_id AND m.company_id = s.company_id AND m.item_id = s.item_id
                 WHERE s.tenant_id = ? AND m.company_id = ? AND m.warehouse_id = ? AND s.item_id = ?
                   AND m.location_id <=> ? AND NOT m.reversed AND m.movement_date <= ?
                   AND s.active AND (s.manufacturing_date IS NULL OR s.manufacturing_date <= ?)
@@ -126,7 +126,7 @@ public class InventorySerialDeliveryService {
                 SELECT s.serial_number FROM delivery_note_line_serial allocation
                 JOIN delivery_note_line line ON line.id = allocation.delivery_note_line_id
                 JOIN inventory_serial s ON s.id = allocation.serial_id
-                    AND s.tenant_id = line.tenant_id AND s.item_id = line.item_id
+                    AND s.tenant_id = line.tenant_id AND s.company_id = line.company_id AND s.item_id = line.item_id
                 WHERE line.tenant_id = ? AND line.company_id = ? AND line.id = ?
                 ORDER BY s.serial_number, s.id
                 """, String.class, tenantId, companyId, lineId);

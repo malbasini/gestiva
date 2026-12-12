@@ -261,6 +261,12 @@ public class InventoryMovementService {
                 notes, false, true);
     }
 
+    Long registerSerialReceiptInbound(Long tenantId, Long companyId, Long warehouseId, Long locationId,
+                                        Long itemId, LocalDate date, BigDecimal cost, Long receiptId, String notes) {
+        return registerMovementInternal(tenantId, companyId, warehouseId, locationId, itemId, null, date,
+                "IN", "PURCHASE_RECEIPT", BigDecimal.ONE, cost, "GOODS_RECEIPT", receiptId, notes, false, true);
+    }
+
     Long registerSerialDeliveryOutbound(Long tenantId, Long companyId, Long warehouseId, Long locationId,
                                         Long itemId, LocalDate date, Long deliveryNoteId, String notes) {
         return registerMovementInternal(tenantId, companyId, warehouseId, locationId, itemId, null, date,
@@ -320,7 +326,7 @@ public class InventoryMovementService {
                 locationId
         );
 
-        var item = itemRepository.findByTenantIdAndId(
+        var item = itemRepository.findByTenantIdAndIdForUpdate(
                 tenantId,
                 itemId
         ).orElseThrow(() -> new BusinessException(
@@ -348,7 +354,8 @@ public class InventoryMovementService {
                 if (lotId == null) {
                     throw new BusinessException("Seleziona un lotto attivo.");
                 }
-                trackingValidator.validateNewPosting(tenantId, itemId, lotId);
+                trackingValidator.validateNewPosting(tenantId, companyId, itemId, lotId,
+                        "DELIVERY_NOTE".equals(referenceType) ? movementDate : null);
             } else if (lotId != null) {
                 throw new BusinessException("Lotto consentito solo per articoli con tracciabilità LOT.");
             }
@@ -482,7 +489,7 @@ public class InventoryMovementService {
             throw new BusinessException("Società non selezionata.");
         }
 
-        var item = itemRepository.findByTenantIdAndId(tenantId, itemId)
+        var item = itemRepository.findByTenantIdAndIdForUpdate(tenantId, itemId)
                 .orElseThrow(() -> new BusinessException("Articolo non trovato"));
 
         if (!item.isTrackStock()) {
@@ -540,7 +547,7 @@ public class InventoryMovementService {
 
         rejectTransferEntrypoint(referenceType, causalCode);
 
-        var item = itemRepository.findByTenantIdAndId(tenantId, itemId)
+        var item = itemRepository.findByTenantIdAndIdForUpdate(tenantId, itemId)
                 .orElseThrow(() -> new BusinessException("Articolo non trovato"));
 
         if (!item.isTrackStock()) {
@@ -690,7 +697,7 @@ public class InventoryMovementService {
             return true;
         }
 
-        trackingValidator.validateNewPosting(tenantId, itemId, lotId);
+        trackingValidator.validateNewPosting(tenantId, companyId, itemId, lotId);
         return false;
     }
 

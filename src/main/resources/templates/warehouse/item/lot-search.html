@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Ricerca lotti - Gestiva V2</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left"><h1 class="page-title">Ricerca lotti</h1></div>
+                </div>
+                <form class="row g-3 align-items-end mb-4" th:action="@{/inventory/lots}" method="get">
+                    <div class="col-sm-8 col-lg-5">
+                        <label for="q" class="form-label">Codice lotto, codice articolo o nome articolo</label>
+                        <input id="q" name="q" class="form-control" type="search" maxlength="180" th:value="${q}" required/>
+                    </div>
+                    <div class="col-sm-auto"><button type="submit" class="btn btn-primary">Cerca</button></div>
+                </form>
+                <div th:unless="${#strings.isEmpty(q)}" class="table-responsive">
+                    <table class="table">
+                        <thead><tr><th>Lotto</th><th>Articolo</th><th>Scadenza</th><th>Stato</th></tr></thead>
+                        <tbody>
+                        <tr th:each="lot : ${result.rows}">
+                            <td><a th:href="@{/inventory/lots/{id}(id=${lot.id},q=${q})}" th:text="${lot.code}"></a></td>
+                            <td th:text="|${lot.itemCode} · ${lot.itemName}|"></td>
+                            <td th:text="${lot.expires == null ? '—' : #temporals.format(lot.expires, 'dd/MM/yyyy')}"></td>
+                            <td th:text="${lot.active ? 'Attivo' : 'Inattivo'}"></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(result.rows)}"><td colspan="4">Nessun lotto trovato nella società attiva.</td></tr>
+                        </tbody>
+                    </table>
+                    <nav class="d-flex gap-2" aria-label="Pagine risultati" th:if="${pageNumber > 0 or result.hasNext}">
+                        <a class="btn btn-outline-secondary" th:if="${pageNumber > 0}"
+                           th:href="@{/inventory/lots(q=${q},page=${pageNumber - 1})}">Precedente</a>
+                        <a class="btn btn-outline-secondary" th:if="${result.hasNext}"
+                           th:href="@{/inventory/lots(q=${q},page=${pageNumber + 1})}">Successiva</a>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

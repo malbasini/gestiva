@@ -166,8 +166,9 @@ class InventoryLotAvailabilityFunctionalSandboxITTest {
     private InventoryLot lot(Context c) {
 
         return lots
-                .findByTenantIdAndItemIdAndId(
+                .findByTenantIdAndCompanyIdAndItemIdAndId(
                         c.tenant(),
+                        null,
                         c.item(),
                         c.lot()
                 )
@@ -177,8 +178,9 @@ class InventoryLotAvailabilityFunctionalSandboxITTest {
     private boolean activeLookup(Context c) {
 
         return lots
-                .findByTenantIdAndItemIdAndIdAndActiveTrue(
+                .findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
                         c.tenant(),
+                        null,
                         c.item(),
                         c.lot()
                 )
@@ -192,8 +194,8 @@ class InventoryLotAvailabilityFunctionalSandboxITTest {
     ) {
 
         return lots
-                .findActiveUnexpiredLotsByTenantAndItem(
-                        tenant, item, date
+                .findActiveUnexpiredLotsByTenantAndCompanyAndItem(
+                        tenant, null, item, date
                 );
     }
 

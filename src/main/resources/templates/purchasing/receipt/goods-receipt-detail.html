@@ -103,6 +103,10 @@
             <td th:text="${line.lineNo}">1</td>
             <td>
               <span th:text="${line.description}">Articolo</span>
+              <ul class="list-unstyled mb-0 small" th:if="${receivedSerials != null and receivedSerials.containsKey(line.lineNo)}">
+                <li th:each="serial : ${receivedSerials.get(line.lineNo)}"
+                    th:text="|${serial.number} · ${serial.locationCode ?: 'Senza ubicazione'}|"></li>
+              </ul>
               <ul class="list-unstyled mb-0 small" th:if="${placements.containsKey(line.lineNo)}">
                 <li th:each="placement : ${placements.get(line.lineNo)}"
                     th:text="|${placement.code} - ${placement.name} · ${#numbers.formatDecimal(placement.quantity, 1, 3)} ${line.unitOfMeasureCode}|"></li>

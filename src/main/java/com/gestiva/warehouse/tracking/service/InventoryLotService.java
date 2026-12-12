@@ -34,6 +34,7 @@ public class InventoryLotService {
     @Transactional
     public InventoryLot create(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String lotCode,
             LocalDate productionDate,
@@ -41,15 +42,15 @@ public class InventoryLotService {
             String notes
     ) {
 
-        if (tenantId == null || itemId == null) {
+        if (tenantId == null || companyId == null || itemId == null) {
             throw new BusinessException(
-                    "Tenant e articolo sono obbligatori."
+                    "Tenant, società e articolo sono obbligatori."
             );
         }
 
         // 1. Recupero articolo nel tenant
         Item item = itemRepository
-                .findByTenantIdAndId(tenantId, itemId)
+                .findByTenantIdAndIdForUpdate(tenantId, itemId)
                 .orElseThrow(() ->
                         new BusinessException(
                                 "Articolo non trovato."
@@ -106,8 +107,9 @@ public class InventoryLotService {
         }
 
         // 9. Verifica duplicati
-        if (lotRepository.existsByTenantIdAndItemIdAndLotCode(
+        if (lotRepository.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
                 tenantId,
+                companyId,
                 itemId,
                 normalizedCode
         )) {
@@ -120,6 +122,7 @@ public class InventoryLotService {
         InventoryLot lot = new InventoryLot();
 
         lot.setTenantId(tenantId);
+        lot.setCompanyId(companyId);
         lot.setItem(item);
         lot.setLotCode(normalizedCode);
         lot.setProductionDate(productionDate);
@@ -131,14 +134,14 @@ public class InventoryLotService {
     }
 
     @Transactional
-    public void updateDetails(Long tenantId, Long itemId, Long lotId,
+    public void updateDetails(Long tenantId, Long companyId, Long itemId, Long lotId,
                               LocalDate productionDate, LocalDate expirationDate, String notes) {
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
         if (lotId == null || lotId <= 0) {
             throw new BusinessException("L'identificativo del lotto è obbligatorio.");
         }
 
-        InventoryLot lot = lotRepository.findByTenantIdAndItemIdAndIdForUpdate(tenantId, itemId, lotId)
+        InventoryLot lot = lotRepository.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(tenantId, companyId, itemId, lotId)
                 .orElseThrow(() -> new BusinessException("Lotto non trovato."));
         validateDates(productionDate, expirationDate);
         if (lot.getItem().isTrackExpiration() && expirationDate == null) {
@@ -159,11 +162,12 @@ public class InventoryLotService {
 
     public InventoryLot getById(
             Long tenantId,
+            Long companyId,
             Long itemId,
             Long lotId
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         if (lotId == null) {
             throw new BusinessException(
@@ -172,8 +176,9 @@ public class InventoryLotService {
         }
 
         return lotRepository
-                .findByTenantIdAndItemIdAndId(
+                .findByTenantIdAndCompanyIdAndItemIdAndId(
                         tenantId,
+                        companyId,
                         itemId,
                         lotId
                 )
@@ -190,14 +195,16 @@ public class InventoryLotService {
 
     public List<InventoryLot> findAll(
             Long tenantId,
+            Long companyId,
             Long itemId
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         return lotRepository
-                .findByTenantIdAndItemIdOrderByLotCodeAsc(
+                .findByTenantIdAndCompanyIdAndItemIdOrderByLotCodeAsc(
                         tenantId,
+                        companyId,
                         itemId
                 );
     }
@@ -208,14 +215,16 @@ public class InventoryLotService {
 
     public List<InventoryLot> findActive(
             Long tenantId,
+            Long companyId,
             Long itemId
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         return lotRepository
-                .findByTenantIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
+                .findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderByLotCodeAsc(
                         tenantId,
+                        companyId,
                         itemId
                 );
     }
@@ -224,19 +233,26 @@ public class InventoryLotService {
     // RICERCA PER CODICE
     // =========================================================
 
+    public List<InventoryLot> findAvailableForDelivery(Long tenantId, Long companyId, Long itemId, LocalDate date) {
+        validateIdentifiers(tenantId, companyId, itemId);
+        return lotRepository.findActiveUnexpiredLotsByTenantAndCompanyAndItem(tenantId, companyId, itemId, date);
+    }
+
     public InventoryLot getByCode(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String lotCode
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         String normalizedCode = normalizeLotCode(lotCode);
 
         return lotRepository
-                .findByTenantIdAndItemIdAndLotCode(
+                .findByTenantIdAndCompanyIdAndItemIdAndLotCode(
                         tenantId,
+                        companyId,
                         itemId,
                         normalizedCode
                 )
@@ -253,12 +269,13 @@ public class InventoryLotService {
 
     private void validateIdentifiers(
             Long tenantId,
+            Long companyId,
             Long itemId
     ) {
 
-        if (tenantId == null || itemId == null) {
+        if (tenantId == null || companyId == null || itemId == null) {
             throw new BusinessException(
-                    "Tenant e articolo sono obbligatori."
+                    "Tenant, società e articolo sono obbligatori."
             );
         }
     }

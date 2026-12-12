@@ -93,10 +93,10 @@ public class InventoryLocationTransferDetailPageController {
              AND i.tenant_id = t.tenant_id
             LEFT JOIN inventory_lot lot
               ON lot.id = t.lot_id
-             AND lot.tenant_id = t.tenant_id
+             AND lot.tenant_id = t.tenant_id AND lot.company_id = t.company_id
              AND lot.item_id = t.item_id
             LEFT JOIN inventory_serial serial
-              ON serial.id = t.serial_id AND serial.tenant_id = t.tenant_id AND serial.item_id = t.item_id
+              ON serial.id = t.serial_id AND serial.tenant_id = t.tenant_id AND serial.company_id = t.company_id AND serial.item_id = t.item_id
             LEFT JOIN warehouse_location src
               ON src.id = t.source_location_id
              AND src.tenant_id = t.tenant_id

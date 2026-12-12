@@ -264,7 +264,7 @@ class InventoryLocationTransferLotWriterTest {
         var order=inOrder(f.wh,f.tr,f.val,f.lr);
         order.verify(f.wh).findByTenantAndCompanyAndIdForUpdate(T,C,W);
         order.verify(f.tr).findByTenantIdAndCompanyIdAndOperationKey(T,C,KEY);
-        order.verify(f.val).validateNewPosting(T,I,L);
+        order.verify(f.val).validateNewPosting(T, C,I,L);
         order.verify(f.lr).findOpenLayersByExactLotContextForUpdate(T,C,W,S,I,L);
         f.noWrites();
     }
@@ -274,7 +274,7 @@ class InventoryLocationTransferLotWriterTest {
         var f=new F();
         f.prepare(S,List.of());
         doThrow(new BusinessException("Lotto non valido."))
-            .when(f.val).validateNewPosting(T,I,L);
+            .when(f.val).validateNewPosting(T, C,I,L);
         assertEquals("Lotto non valido.",f.reject(L,S).getMessage());
         verifyNoInteractions(f.lr);
         f.noWrites();

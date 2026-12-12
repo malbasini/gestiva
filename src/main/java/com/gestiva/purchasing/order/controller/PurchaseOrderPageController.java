@@ -71,15 +71,20 @@ public class PurchaseOrderPageController {
         if (order.isCanReceiveGoods() || order.isCanReceivePartialGoods()) {
             var receiptRows = receiptRows(tenantId, companyId, id);
             var lotRows = receiptRows.stream().filter(ReceiptRow::trackedByLot).toList();
+            var serialRows = receiptRows.stream().filter(ReceiptRow::trackedBySerial).toList();
+            model.addAttribute("receiptSerialRows", serialRows);
             model.addAttribute("receiptPlacementRows", receiptRows.stream()
-                    .filter(row -> !row.locations().isEmpty()).toList());
+                    .filter(row -> !row.trackedBySerial() && !row.locations().isEmpty()).toList());
             if (order.isCanReceivePartialGoods()) {
                 var remainingLines = order.getLines().stream()
                         .filter(line -> line.getRemainingBaseQuantity() != null
                                 && line.getRemainingBaseQuantity().signum() > 0)
                         .map(line -> line.getLineId()).collect(java.util.stream.Collectors.toSet());
                 model.addAttribute("partialPlacementRows", receiptRows.stream()
-                        .filter(row -> !row.locations().isEmpty() && remainingLines.contains(row.lineId())).toList());
+                        .filter(row -> !row.trackedBySerial() && !row.locations().isEmpty()
+                                && remainingLines.contains(row.lineId())).toList());
+                model.addAttribute("partialSerialRows", serialRows.stream()
+                        .filter(row -> remainingLines.contains(row.lineId())).toList());
             }
             model.addAttribute("receiptLotRows", lotRows);
             if (!lotRows.isEmpty()) {
@@ -133,20 +138,21 @@ public class PurchaseOrderPageController {
             }
 
             boolean trackedByLot = item.getTrackingType() == InventoryTrackingType.LOT;
-            var choices = trackedByLot ? lotService.findActive(tenantId, item.getId()).stream()
+            var choices = trackedByLot ? lotService.findActive(tenantId, companyId, item.getId()).stream()
                     .map(lot -> new LotOption(lot.getId(), lot.getLotCode())).toList() : List.<LotOption>of();
             var validQuantity = line.getQuantity() != null && line.getConversionFactor() != null;
             var locations = validQuantity ? assignments.choices(tenantId, companyId, item.getId())
                     .stream().filter(location -> location.assigned() && location.selectable()).toList()
                     : List.<ItemLocationAssignmentService.LocationChoice>of();
             BigDecimal baseQuantity = validQuantity ? line.getQuantity().multiply(line.getConversionFactor()) : null;
-            result.add(new ReceiptRow(line.getId(), line.getLineNo(), item.getCode(), trackedByLot, choices,
-                    locations, baseQuantity));
+            result.add(new ReceiptRow(line.getId(), line.getLineNo(), item.getId(), item.getCode(),
+                    trackedByLot, item.getTrackingType() == InventoryTrackingType.SERIAL, choices, locations, baseQuantity));
         }
         return result;
     }
 
-    public record ReceiptRow(Long lineId, int lineNo, String itemCode, boolean trackedByLot, List<LotOption> choices,
+    public record ReceiptRow(Long lineId, int lineNo, Long itemId, String itemCode,
+                             boolean trackedByLot, boolean trackedBySerial, List<LotOption> choices,
                              List<ItemLocationAssignmentService.LocationChoice> locations, BigDecimal baseQuantity) {}
     public record LotOption(Long id, String code) {}
 

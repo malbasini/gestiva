@@ -164,7 +164,7 @@ class InventoryLocationTransferLotMovementTest {
             when(item.getTrackingType())
                     .thenReturn(InventoryTrackingType.LOT);
 
-            when(items.findByTenantIdAndId(TENANT, ITEM))
+            when(items.findByTenantIdAndIdForUpdate(TENANT, ITEM))
                     .thenReturn(Optional.of(item));
 
             when(movements.save(any(InventoryMovement.class)))

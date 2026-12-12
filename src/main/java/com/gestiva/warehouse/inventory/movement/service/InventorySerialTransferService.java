@@ -68,14 +68,14 @@ public class InventorySerialTransferService {
 
         locations.validate(tenantId, companyId, warehouseId, sourceLocationId);
         locations.validateLocation(tenantId, warehouseId, targetLocationId);
-        items.findByTenantIdAndId(tenantId, itemId)
+        items.findByTenantIdAndIdForUpdate(tenantId, itemId)
                 .filter(item -> item.isActive() && item.isTrackStock() && item.getTrackingType() == InventoryTrackingType.SERIAL)
                 .orElseThrow(() -> new BusinessException("Il trasferimento seriale richiede un prodotto attivo con numeri di serie."));
 
         // Lock nello stesso ordine del carico: magazzino, seriale, assegnazione, strato.
         var serial = jdbc.query("""
-                SELECT id FROM inventory_serial WHERE tenant_id = ? AND item_id = ? AND id = ? FOR UPDATE
-                """, (row, index) -> row.getLong(1), tenantId, itemId, serialId);
+                SELECT id FROM inventory_serial WHERE tenant_id = ? AND company_id = ? AND item_id = ? AND id = ? FOR UPDATE
+                """, (row, index) -> row.getLong(1), tenantId, companyId, itemId, serialId);
         if (serial.isEmpty()) {
             throw new BusinessException("Il numero di serie non appartiene all’articolo selezionato.");
         }

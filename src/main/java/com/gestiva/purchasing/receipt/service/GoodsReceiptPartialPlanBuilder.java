@@ -29,7 +29,12 @@ public final class GoodsReceiptPartialPlanBuilder {
             List<PurchaseOrderLine> orderLines,
             Map<Long, BigDecimal> requestedQuantities,
             Map<Long, BigDecimal> alreadyReceivedQuantities) {
+        return build(header, orderLines, requestedQuantities, alreadyReceivedQuantities, java.util.Set.of());
+    }
 
+    static GoodsReceiptPartialDocumentAssembler.DocumentPlan build(
+            GoodsReceipt header, List<PurchaseOrderLine> orderLines, Map<Long, BigDecimal> requestedQuantities,
+            Map<Long, BigDecimal> alreadyReceivedQuantities, java.util.Set<Long> serialLines) {
         if (header == null
                 || header.getTenantId() == null
                 || header.getPurchaseOrderId() == null
@@ -122,7 +127,7 @@ public final class GoodsReceiptPartialPlanBuilder {
                             orderedQuantities.get(lineId),
                             alreadyReceivedQuantities.get(lineId),
                             requested,
-                            line.getLineSubtotal()
+                            line.getLineSubtotal(), serialLines.contains(lineId)
                     );
 
             inputs.add(

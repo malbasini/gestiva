@@ -40,6 +40,12 @@ public class GoodsReceiptPartialPlanningService {
     public GoodsReceiptPartialDocumentAssembler.DocumentPlan plan(
             GoodsReceipt header,
             Map<Long, BigDecimal> requestedQuantities) {
+        return plan(header, requestedQuantities, java.util.Set.of());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public GoodsReceiptPartialDocumentAssembler.DocumentPlan plan(
+            GoodsReceipt header, Map<Long, BigDecimal> requestedQuantities, java.util.Set<Long> serialLines) {
 
         if (header == null
                 || header.getId() != null
@@ -99,7 +105,7 @@ public class GoodsReceiptPartialPlanningService {
                 header,
                 snapshot.orderLines(),
                 snapshot.validatedQuantities(),
-                snapshot.alreadyReceived()
+                snapshot.alreadyReceived(), serialLines
         );
     }
 }

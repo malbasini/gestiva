@@ -367,7 +367,7 @@ public class InventoryLocationTransferAtomicPostingCoordinator {
         }
 
         trackingValidator.validateNewPosting(
-                tenantId,
+                tenantId, companyId,
                 itemId,
                 lotId
         );

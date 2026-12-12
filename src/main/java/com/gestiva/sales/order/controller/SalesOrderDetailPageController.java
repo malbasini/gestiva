@@ -12,6 +12,7 @@ import com.gestiva.security.company.context.CompanyContext;
 import com.gestiva.security.usercontext.TenantContext;
 import com.gestiva.warehouse.location.repository.WarehouseRepository;
 import com.gestiva.warehouse.location.repository.WarehouseLocationRepository;
+import com.gestiva.sales.order.entity.SalesOrderLine;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -133,11 +134,40 @@ public class SalesOrderDetailPageController {
             @RequestParam Long warehouseId,
             @RequestParam(required = false) Long locationId) {
         Long tenantId = tenantContext.getCurrentTenantId();
+        Long companyId = requireDeliveryCompany(tenantId, id);
+        var line = requireLotDeliveryLine(tenantId, companyId, id, lineId);
+
+        var factor = line.getConversionFactor() != null ? line.getConversionFactor() : BigDecimal.ONE;
+        var baseQuantity = line.getQuantity().multiply(factor);
+        if (factor.signum() <= 0 || baseQuantity.signum() <= 0 || baseQuantity.stripTrailingZeros().scale() > 3
+                || baseQuantity.precision() - baseQuantity.scale() > 12) {
+            throw new BusinessException("Quantità base non valida per la riga ordine.");
+        }
+        return deliveryLotFefoService.plan(
+                tenantId, companyId, warehouseId, locationId, line.getItemId(), baseQuantity, LocalDate.now());
+    }
+
+    @GetMapping("/{id}/delivery-note/lines/{lineId}/lot-options")
+    @ResponseBody
+    public List<LotOption> deliveryLotOptions(@PathVariable Long id, @PathVariable Long lineId) {
+        Long tenantId = tenantContext.getCurrentTenantId();
+        Long companyId = requireDeliveryCompany(tenantId, id);
+        var line = requireLotDeliveryLine(tenantId, companyId, id, lineId);
+        return lotService.findAvailableForDelivery(tenantId, companyId, line.getItemId(), LocalDate.now()).stream()
+                .map(lot -> new LotOption(lot.getId().toString(), lot.getLotCode(),
+                        lot.getExpirationDate() == null ? null : lot.getExpirationDate().toString()))
+                .toList();
+    }
+
+    private Long requireDeliveryCompany(Long tenantId, Long id) {
         Long companyId = companyContext.resolveCurrentCompanyId();
         if (companyId == null || !salesOrderDetailWebService.getDetail(tenantId, id).isDeliveryNoteCreatable()) {
             throw new BusinessException("Il DDT non è disponibile per questo ordine.");
         }
+        return companyId;
+    }
 
+    private SalesOrderLine requireLotDeliveryLine(Long tenantId, Long companyId, Long id, Long lineId) {
         var line = orderLineRepository.findByTenantIdAndCompanyIdAndSalesOrderIdOrderByLineNoAsc(
                         tenantId, companyId, id).stream()
                 .filter(row -> lineId.equals(row.getId()) && row.getItemId() != null)
@@ -148,15 +178,7 @@ public class SalesOrderDetailPageController {
         if (!item.isTrackStock() || item.getTrackingType() != InventoryTrackingType.LOT) {
             throw new BusinessException("La riga non è gestita a lotti.");
         }
-
-        var factor = line.getConversionFactor() != null ? line.getConversionFactor() : BigDecimal.ONE;
-        var baseQuantity = line.getQuantity().multiply(factor);
-        if (factor.signum() <= 0 || baseQuantity.signum() <= 0 || baseQuantity.stripTrailingZeros().scale() > 3
-                || baseQuantity.precision() - baseQuantity.scale() > 12) {
-            throw new BusinessException("Quantità base non valida per la riga ordine.");
-        }
-        return deliveryLotFefoService.plan(
-                tenantId, companyId, warehouseId, locationId, item.getId(), baseQuantity, LocalDate.now());
+        return line;
     }
 
     @GetMapping("/{id}/delivery-note/lines/{lineId}/serial-options")
@@ -165,10 +187,7 @@ public class SalesOrderDetailPageController {
             @PathVariable Long id, @PathVariable Long lineId, @RequestParam Long warehouseId,
             @RequestParam(required = false) Long locationId) {
         Long tenantId = tenantContext.getCurrentTenantId();
-        Long companyId = companyContext.resolveCurrentCompanyId();
-        if (companyId == null || !salesOrderDetailWebService.getDetail(tenantId, id).isDeliveryNoteCreatable()) {
-            throw new BusinessException("Il DDT non è disponibile per questo ordine.");
-        }
+        Long companyId = requireDeliveryCompany(tenantId, id);
 
         var row = deliverySerialRows(tenantId, companyId, id).stream()
                 .filter(line -> line.lineId().equals(lineId))
@@ -207,15 +226,12 @@ public class SalesOrderDetailPageController {
 
             var item = itemRepository.findByTenantIdAndId(tenantId, line.getItemId()).orElse(null);
             if (item != null && item.isTrackStock() && item.getTrackingType() == InventoryTrackingType.LOT) {
-                var choices = lotService.findActive(tenantId, item.getId()).stream()
-                        .map(lot -> new LotOption(lot.getId(), lot.getLotCode()))
-                        .toList();
-                result.add(new DeliveryLotRow(line.getId(), line.getLineNo(), item.getCode(), choices));
+                result.add(new DeliveryLotRow(line.getId(), line.getLineNo(), item.getCode()));
             }
         }
         return result;
     }
 
-    public record DeliveryLotRow(Long lineId, int lineNo, String itemCode, List<LotOption> choices) {}
-    public record LotOption(Long id, String code) {}
+    public record DeliveryLotRow(Long lineId, int lineNo, String itemCode) {}
+    public record LotOption(String id, String code, String expirationDate) {}
 }

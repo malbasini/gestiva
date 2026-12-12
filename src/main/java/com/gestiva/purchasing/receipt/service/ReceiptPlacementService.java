@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -96,7 +98,40 @@ public class ReceiptPlacementService {
         return result;
     }
 
-    public record Placement(Long locationId, BigDecimal quantity) {}
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public Map<Integer, List<RecordedSerial>> findSerials(Long tenantId, Long companyId, Long receiptId) {
+        var result = new LinkedHashMap<Integer, List<RecordedSerial>>();
+        jdbc.query("""
+                SELECT line.line_no, serial.serial_number, loc.code AS location_code
+                FROM goods_receipt_line_serial allocation
+                JOIN goods_receipt_line line ON line.id = allocation.goods_receipt_line_id
+                JOIN goods_receipt receipt ON receipt.id = line.goods_receipt_id AND receipt.tenant_id = line.tenant_id
+                JOIN inventory_serial serial ON serial.id = allocation.serial_id AND serial.tenant_id = receipt.tenant_id
+                    AND serial.company_id = receipt.company_id AND serial.item_id = line.item_id
+                JOIN inventory_movement m ON m.id = allocation.inbound_movement_id
+                    AND m.tenant_id = receipt.tenant_id AND m.company_id = receipt.company_id
+                LEFT JOIN warehouse_location loc ON loc.id = m.location_id AND loc.tenant_id = m.tenant_id
+                    AND loc.warehouse_id = m.warehouse_id
+                WHERE receipt.tenant_id = ? AND receipt.company_id = ? AND receipt.id = ?
+                ORDER BY line.line_no, loc.code, serial.serial_number
+                """, row -> {
+                    result.computeIfAbsent(row.getInt("line_no"), ignored -> new ArrayList<>())
+                            .add(new RecordedSerial(row.getString("serial_number"), row.getString("location_code")));
+                }, tenantId, companyId, receiptId);
+        return result;
+    }
+
+    public record RecordedSerial(String number, String locationCode) {}
+
+    public record Placement(Long locationId, BigDecimal quantity, List<String> serialNumbers) {
+        public Placement {
+            serialNumbers = List.copyOf(serialNumbers);
+        }
+
+        public Placement(Long locationId, BigDecimal quantity) {
+            this(locationId, quantity, List.of());
+        }
+    }
     public record CostedPlacement(Long locationId, BigDecimal quantity, BigDecimal unitCost, BigDecimal totalCost) {}
     public record RecordedPlacement(String code, String name, BigDecimal quantity) {}
 }

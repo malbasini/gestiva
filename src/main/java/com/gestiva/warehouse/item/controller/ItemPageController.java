@@ -165,6 +165,7 @@ public class ItemPageController {
         );
         model.addAttribute("itemId", id);
         model.addAttribute("formMode", "edit");
+        populateTrackingEdit(model, id);
         model.addAttribute("activeMenu", "items");
         return "warehouse/item/item-form";
     }
@@ -185,6 +186,7 @@ public class ItemPageController {
             );
             model.addAttribute("itemId", id);
             model.addAttribute("formMode", "edit");
+            populateTrackingEdit(model, id);
             model.addAttribute("activeMenu", "items");
             return "warehouse/item/item-form";
         }
@@ -212,9 +214,20 @@ public class ItemPageController {
 
             model.addAttribute("itemId", id);
             model.addAttribute("formMode", "edit");
+            populateTrackingEdit(model, id);
             model.addAttribute("activeMenu", "items");
 
             return "warehouse/item/item-form";
+        }
+    }
+
+    private void populateTrackingEdit(Model model, Long id) {
+        Long tenantId = tenantContext.getCurrentTenantId();
+        boolean canConfigure = itemWebService.canConfigureLots(tenantId);
+        model.addAttribute("canConfigureLots", canConfigure);
+        model.addAttribute("trackingLocked", !canConfigure || itemWebService.hasInventoryTrackingHistory(tenantId, id));
+        if (Boolean.TRUE.equals(model.getAttribute("trackingLocked"))) {
+            model.addAttribute("storedTracking", itemWebService.getForm(tenantId, id));
         }
     }
 

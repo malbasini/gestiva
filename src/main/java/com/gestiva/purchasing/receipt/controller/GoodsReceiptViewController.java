@@ -35,7 +35,9 @@ public class GoodsReceiptViewController {
     public String detail(@PathVariable Long id, Model model) {
         Long tenantId = tenantContext.getCurrentTenantId();
         model.addAttribute("goodsReceipt", goodsReceiptWebService.getDetail(tenantId, id));
-        model.addAttribute("placements", placements.find(tenantId, companyContext.requireCurrentCompanyId(), id));
+        Long companyId = companyContext.requireCurrentCompanyId();
+        model.addAttribute("placements", placements.find(tenantId, companyId, id));
+        model.addAttribute("receivedSerials", placements.findSerials(tenantId, companyId, id));
         model.addAttribute("activeMenu", "goodsReceipts");
         return "purchasing/receipt/goods-receipt-detail";
     }

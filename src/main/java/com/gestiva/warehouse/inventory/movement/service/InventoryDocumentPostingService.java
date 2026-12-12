@@ -50,6 +50,8 @@ public class InventoryDocumentPostingService {
     private final DeliveryNoteRepository deliveryNoteRepository;
     private final DeliveryLotFefoService deliveryLotFefoService;
     private final InventorySerialDeliveryService serialDelivery;
+    @org.springframework.beans.factory.annotation.Autowired
+    private InventorySerialStockService serialStock;
     private final ReceiptPlacementService receiptPlacementService;
     private final InventoryLocationValidationService inventoryLocationValidationService;
 
@@ -262,6 +264,8 @@ public class InventoryDocumentPostingService {
             Long itemId = line.getItemId();
             List<Long> serialIds = unprocessedSerials.remove(line.getSalesOrderLineId());
             if (item.getTrackingType() == InventoryTrackingType.SERIAL) {
+                itemRepository.findByTenantIdAndIdForUpdate(tenantId, item.getId())
+                        .orElseThrow(() -> new BusinessException("Articolo non trovato."));
                 serialDelivery.postLine(tenantId, companyId, deliveryNote, line, baseQuantity, serialIds, notes);
                 continue;
             }
@@ -483,7 +487,22 @@ public class InventoryDocumentPostingService {
 
             String notes = "Carico da ricevimento merci " + receipt.getReceiptNumber();
             var parts = unprocessedPlacements.remove(line.getPurchaseOrderLineId());
+            if (item.getTrackingType() == InventoryTrackingType.SERIAL) {
+                if (parts == null || parts.stream().anyMatch(part -> part.serialNumbers().isEmpty())) {
+                    throw new BusinessException("Indica un numero di serie per ogni pezzo della riga " + line.getLineNo() + ".");
+                }
+                for (var part : parts) {
+                    inventoryLocationValidationService.validateLocation(tenantId, warehouseId,
+                            part.locationId() == null ? locationId : part.locationId());
+                }
+                serialStock.receivePurchaseLine(tenantId, companyId, receipt, line, parts, notes);
+                continue;
+            }
+
             if (parts != null) {
+                if (parts.stream().anyMatch(part -> !part.serialNumbers().isEmpty())) {
+                    throw new BusinessException("La riga " + line.getLineNo() + " non è gestita a seriali.");
+                }
                 var costedParts = ReceiptPlacementService.cost(parts, line.getQuantityReceived(),
                         line.getTotalCost(), line.getUnitCost());
                 for (var part : costedParts) {
@@ -520,7 +539,7 @@ public class InventoryDocumentPostingService {
             );
         }
         if (!unprocessedLots.isEmpty() || !unprocessedPlacements.isEmpty()) {
-            throw new BusinessException("Lotto o ubicazione indicati per una riga estranea al ricevimento.");
+            throw new BusinessException("Lotto, ubicazione o seriale indicato per una riga estranea al ricevimento.");
         }
     }
 

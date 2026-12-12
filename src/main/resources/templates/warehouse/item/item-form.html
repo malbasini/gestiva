@@ -91,7 +91,7 @@
                         </div>
 
                         <fieldset class="form-field full border rounded p-3" id="trackingPanel"
-                                  th:if="${formMode == 'create' and canConfigureLots}"
+                                  th:if="${canConfigureLots and (formMode == 'create' or !trackingLocked)}"
                                   th:hidden="*{itemType != 'PRODUCT'}">
                             <legend class="float-none w-auto fs-6 fw-semibold px-2 mb-0">Tracciabilità di magazzino</legend>
                             <div class="row g-3 align-items-end">
@@ -111,6 +111,18 @@
                                     </label>
                                 </div>
                             </div>
+                        </fieldset>
+
+                        <fieldset class="form-field full border rounded p-3"
+                                  th:if="${formMode == 'edit' and trackingLocked and storedTracking.itemType == 'PRODUCT'}">
+                            <legend class="float-none w-auto fs-6 fw-semibold px-2 mb-0">Tracciabilità di magazzino</legend>
+                            <div th:switch="${storedTracking.trackingMode}">
+                                <span th:case="'LOT'">Lotti</span>
+                                <span th:case="'SERIAL'">Numeri di serie</span>
+                                <span th:case="*">Nessuna</span>
+                            </div>
+                            <div th:if="${storedTracking.requireLotExpiration}">Scadenza obbligatoria</div>
+                            <div class="form-text" th:if="${canConfigureLots}">L’articolo ha già movimenti, lotti o seriali.</div>
                         </fieldset>
 
                         <div class="form-field">

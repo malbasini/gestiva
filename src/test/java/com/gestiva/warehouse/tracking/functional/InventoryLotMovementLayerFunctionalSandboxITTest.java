@@ -329,8 +329,9 @@ class InventoryLotMovementLayerFunctionalSandboxITTest {
         factory.lockWarehouse(c);
 
         var lot =
-                lots.findByTenantIdAndItemIdAndIdForUpdate(
+                lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                         c.tenant(),
+                        null,
                         c.item(),
                         c.lot()
                 ).orElseThrow();
@@ -886,8 +887,8 @@ class InventoryLotMovementLayerFunctionalSandboxITTest {
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndId(
-                            c.tenant(), c.item(), c.lot()
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndId(
+                            c.tenant(), null, c.item(), c.lot()
                     ).isPresent()
             );
         });

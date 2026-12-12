@@ -220,7 +220,7 @@ public class InventoryLocationTransferAtomicPostingWriter {
         }
 
         if (serialId == null) {
-            trackingValidator.validateNewPosting(tenantId, itemId, lotId);
+            trackingValidator.validateNewPosting(tenantId, companyId, itemId, lotId);
         }
 
         List<InventoryLayer> sourceLayers =

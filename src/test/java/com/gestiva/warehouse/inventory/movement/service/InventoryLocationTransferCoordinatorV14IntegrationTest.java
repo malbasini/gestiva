@@ -215,7 +215,7 @@ class InventoryLocationTransferCoordinatorV14IntegrationTest {
         f.verifyV14(null);
 
         verify(f.validator)
-            .validateNewPosting(T,I,null);
+            .validateNewPosting(T, C,I,null);
 
         f.noDirectPersistence();
     }
@@ -268,7 +268,7 @@ class InventoryLocationTransferCoordinatorV14IntegrationTest {
             .findByTenantIdAndCompanyIdAndOperationKey(T,C,KEY);
 
         order.verify(f.validator)
-            .validateNewPosting(T,I,null);
+            .validateNewPosting(T, C,I,null);
 
         assertDoesNotThrow(
             ()->order.verify(f.writer).write(
@@ -382,7 +382,7 @@ class InventoryLocationTransferCoordinatorV14IntegrationTest {
                 T,C,KEY);
 
         order.verify(f.validator)
-            .validateNewPosting(T,I,L);
+            .validateNewPosting(T, C,I,L);
 
         order.verify(f.writer)
             .write(T,C,W,I,L,S,D,Q,DATE,NOTES,KEY);

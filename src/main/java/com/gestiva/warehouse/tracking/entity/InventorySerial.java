@@ -14,6 +14,7 @@ import java.time.LocalDate;
                         name = "uk_inventory_serial_item_number",
                         columnNames = {
                                 "tenant_id",
+                                "company_id",
                                 "item_id",
                                 "serial_number"
                         }
@@ -41,6 +42,17 @@ public class InventorySerial extends TenantAwareEntity {
             )
     )
     private Item item;
+
+    @Column(name = "company_id")
+    private Long companyId;
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
 
     @Column(
             name = "serial_number",

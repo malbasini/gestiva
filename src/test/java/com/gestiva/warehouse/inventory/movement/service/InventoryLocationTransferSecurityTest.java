@@ -363,11 +363,11 @@ class InventoryLocationTransferSecurityTest {
         f.prepare();
 
         doThrow(new BusinessException("Lotto non valido"))
-            .when(f.validator).validateNewPosting(T,I,L);
+            .when(f.validator).validateNewPosting(T, C,I,L);
 
         assertThrows(BusinessException.class,()->f.authorizedPost(service));
 
-        verify(f.validator).validateNewPosting(T,I,L);
+        verify(f.validator).validateNewPosting(T, C,I,L);
 
         f.noWrites();
     }

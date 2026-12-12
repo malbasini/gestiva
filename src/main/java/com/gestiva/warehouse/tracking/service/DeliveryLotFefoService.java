@@ -44,7 +44,7 @@ public class DeliveryLotFefoService {
         }
         locations.validate(tenantId, companyId, warehouseId, locationId);
         List<Candidate> candidates = new ArrayList<>();
-        for (InventoryLot lot : lots.findActiveUnexpiredLotsByTenantAndItem(tenantId, itemId, referenceDate)) {
+        for (InventoryLot lot : lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(tenantId, companyId, itemId, referenceDate)) {
             var openLayers = layers.findOpenLayersByExactLotContext(
                     tenantId, companyId, warehouseId, locationId, itemId, lot.getId());
             if (openLayers.isEmpty()) {

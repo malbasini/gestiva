@@ -124,10 +124,7 @@ public final class GoodsReceiptPartialDocumentAssembler {
             var planned = input.planned();
 
             var unitCost =
-                    GoodsReceiptFifoCostReconciler.reconcile(
-                            planned.quantityReceived(),
-                            planned.totalCost()
-                    );
+                    planned.checkedUnitCost();
 
             if (planned.unitCost() == null
                     || unitCost.compareTo(

@@ -490,32 +490,36 @@ class InventoryLotV14RepositorySandboxITTest {
         executeScenario(false, () -> {
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdForUpdate(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdForUpdate(
                             TENANT,
+                            null,
                             ABSENT,
                             ABSENT
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findByTenantIdAndItemIdAndIdAndActiveTrue(
+                    lots.findByTenantIdAndCompanyIdAndItemIdAndIdAndActiveTrue(
                             TENANT,
+                            null,
                             ABSENT,
                             ABSENT
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             TENANT,
+                            null,
                             ABSENT,
                             REFERENCE_DATE
                     ).isEmpty()
             );
 
             assertTrue(
-                    lots.findActiveUnexpiredLotsByTenantAndItem(
+                    lots.findActiveUnexpiredLotsByTenantAndCompanyAndItem(
                             TENANT,
+                            null,
                             ABSENT,
                             null
                     ).isEmpty()

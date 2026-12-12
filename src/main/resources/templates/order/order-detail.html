@@ -356,26 +356,24 @@
                         <div class="d-flex flex-wrap gap-3 mt-2" data-serial-options></div>
                     </fieldset>
 
-                    <div class="mb-3" th:each="lotRow : ${deliveryLotRows}" data-delivery-lot-row>
+                    <div class="mb-3" th:each="lotRow : ${deliveryLotRows}" data-delivery-lot-row
+                         th:attr="data-lot-options-url=@{/orders/{id}/delivery-note/lines/{lineId}/lot-options(id=${order.id},lineId=${lotRow.lineId})}">
                         <label class="form-label"
                                th:for="|lot_${lotRow.lineId}|"
                                th:text="|${lotRow.itemCode} · Riga ${lotRow.lineNo} · Lotto|">Lotto</label>
                         <select class="form-select" th:id="|lot_${lotRow.lineId}|"
                                 th:name="|lot_${lotRow.lineId}|" required>
-                            <option value="">Seleziona un lotto attivo</option>
-                            <option th:each="lot : ${lotRow.choices}" th:value="${lot.id}" th:text="${lot.code}"></option>
+                            <option value="">Seleziona un lotto</option>
                         </select>
                         <button type="button" class="btn btn-sm btn-outline-primary mt-2"
-                                th:unless="${#lists.isEmpty(lotRow.choices)}" disabled
+                                disabled
                                 th:attr="data-fefo-url=@{/orders/{id}/delivery-note/lines/{lineId}/fefo(id=${order.id},lineId=${lotRow.lineId})}">
                             <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Proponi lotto FEFO
                         </button>
                         <input type="hidden" th:name="|fefo_${lotRow.lineId}|" value="true"
                                data-fefo-selection disabled>
                         <div class="form-text" data-fefo-status role="status"></div>
-                        <div class="form-text" th:if="${#lists.isEmpty(lotRow.choices)}">
-                            Nessun lotto attivo per questa riga.
-                        </div>
+                        <div class="form-text" data-lot-status role="status"></div>
                     </div>
 
                     <div class="alert alert-warning"
@@ -593,6 +591,49 @@
                 resetSuggestion();
             });
             resetSuggestion();
+
+            const lotStatus = row.querySelector('[data-lot-status]');
+            const modal = row.closest('.modal');
+            let lotRequest;
+
+            modal.addEventListener('show.bs.modal', async () => {
+                lotRequest?.abort();
+                const current = new AbortController();
+                lotRequest = current;
+                setFefo(false);
+                resetSuggestion();
+                select.replaceChildren(placeholder);
+                lotStatus.textContent = 'Caricamento dei lotti utilizzabili…';
+
+                try {
+                    const response = await fetch(row.dataset.lotOptionsUrl, {
+                        signal: current.signal,
+                        cache: 'no-store',
+                        headers: { Accept: 'application/json' }
+                    });
+                    if (!response.ok) {
+                        throw new Error('Richiesta lotti non riuscita');
+                    }
+                    const choices = await response.json();
+                    if (current.signal.aborted) {
+                        return;
+                    }
+
+                    for (const lot of choices) {
+                        const option = document.createElement('option');
+                        option.value = lot.id;
+                        const expiry = lot.expirationDate?.split('-').reverse().join('/');
+                        option.textContent = expiry ? lot.code + ' · scad. ' + expiry : lot.code;
+                        select.add(option);
+                    }
+                    lotStatus.textContent = choices.length ? '' : 'Nessun lotto attivo con scadenza valida per questa riga.';
+                } catch (error) {
+                    if (!current.signal.aborted) {
+                        lotStatus.textContent = 'Impossibile caricare i lotti. Chiudi e riapri la finestra per riprovare.';
+                    }
+                }
+            });
+            modal.addEventListener('hide.bs.modal', () => lotRequest?.abort());
 
             button.addEventListener('click', async () => {
                 setFefo(false);

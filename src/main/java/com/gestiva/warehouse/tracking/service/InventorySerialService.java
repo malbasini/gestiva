@@ -34,6 +34,7 @@ public class InventorySerialService {
     @Transactional
     public InventorySerial create(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String serialNumber,
             LocalDate manufacturingDate,
@@ -41,15 +42,15 @@ public class InventorySerialService {
             String notes
     ) {
 
-        if (tenantId == null || itemId == null) {
+        if (tenantId == null || companyId == null || itemId == null) {
             throw new BusinessException(
-                    "Tenant e articolo sono obbligatori."
+                    "Tenant, società e articolo sono obbligatori."
             );
         }
 
         // 1. Recupero articolo nel tenant
         Item item = itemRepository
-                .findByTenantIdAndId(tenantId, itemId)
+                .findByTenantIdAndIdForUpdate(tenantId, itemId)
                 .orElseThrow(() ->
                         new BusinessException(
                                 "Articolo non trovato."
@@ -106,8 +107,9 @@ public class InventorySerialService {
         }
 
         // 9. Verifica duplicati
-        if (serialRepository.existsByTenantIdAndItemIdAndSerialNumber(
+        if (serialRepository.existsByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
                 tenantId,
+                companyId,
                 itemId,
                 normalizedSerial
         )) {
@@ -120,6 +122,7 @@ public class InventorySerialService {
         InventorySerial serial = new InventorySerial();
 
         serial.setTenantId(tenantId);
+        serial.setCompanyId(companyId);
         serial.setItem(item);
         serial.setSerialNumber(normalizedSerial);
         serial.setManufacturingDate(manufacturingDate);
@@ -136,11 +139,12 @@ public class InventorySerialService {
 
     public InventorySerial getById(
             Long tenantId,
+            Long companyId,
             Long itemId,
             Long serialId
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         if (serialId == null) {
             throw new BusinessException(
@@ -149,8 +153,9 @@ public class InventorySerialService {
         }
 
         return serialRepository
-                .findByTenantIdAndItemIdAndId(
+                .findByTenantIdAndCompanyIdAndItemIdAndId(
                         tenantId,
+                        companyId,
                         itemId,
                         serialId
                 )
@@ -167,17 +172,19 @@ public class InventorySerialService {
 
     public InventorySerial getBySerialNumber(
             Long tenantId,
+            Long companyId,
             Long itemId,
             String serialNumber
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         String normalizedSerial = normalizeSerialNumber(serialNumber);
 
         return serialRepository
-                .findByTenantIdAndItemIdAndSerialNumber(
+                .findByTenantIdAndCompanyIdAndItemIdAndSerialNumber(
                         tenantId,
+                        companyId,
                         itemId,
                         normalizedSerial
                 )
@@ -194,14 +201,16 @@ public class InventorySerialService {
 
     public List<InventorySerial> findAll(
             Long tenantId,
+            Long companyId,
             Long itemId
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         return serialRepository
-                .findByTenantIdAndItemIdOrderBySerialNumberAsc(
+                .findByTenantIdAndCompanyIdAndItemIdOrderBySerialNumberAsc(
                         tenantId,
+                        companyId,
                         itemId
                 );
     }
@@ -212,14 +221,16 @@ public class InventorySerialService {
 
     public List<InventorySerial> findActive(
             Long tenantId,
+            Long companyId,
             Long itemId
     ) {
 
-        validateIdentifiers(tenantId, itemId);
+        validateIdentifiers(tenantId, companyId, itemId);
 
         return serialRepository
-                .findByTenantIdAndItemIdAndActiveTrueOrderBySerialNumberAsc(
+                .findByTenantIdAndCompanyIdAndItemIdAndActiveTrueOrderBySerialNumberAsc(
                         tenantId,
+                        companyId,
                         itemId
                 );
     }
@@ -230,12 +241,13 @@ public class InventorySerialService {
 
     private void validateIdentifiers(
             Long tenantId,
+            Long companyId,
             Long itemId
     ) {
 
-        if (tenantId == null || itemId == null) {
+        if (tenantId == null || companyId == null || itemId == null) {
             throw new BusinessException(
-                    "Tenant e articolo sono obbligatori."
+                    "Tenant, società e articolo sono obbligatori."
             );
         }
     }
