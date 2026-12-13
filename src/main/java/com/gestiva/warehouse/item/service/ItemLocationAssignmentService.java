@@ -45,10 +45,23 @@ public class ItemLocationAssignmentService {
 
     @Transactional
     public void add(Long tenantId, Long companyId, Long itemId, Long locationId) {
+
         if (items.findByTenantIdAndId(tenantId, itemId).filter(item -> item.isTrackStock()).isEmpty()) {
             throw new BusinessException("Seleziona un prodotto di magazzino.");
         }
         Long warehouseId = lockLocationWarehouse(tenantId, companyId, locationId);
+        Boolean hasItem = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM inventory_layer l
+                    WHERE l.tenant_id = ? AND l.company_id = ? AND l.warehouse_id = ?
+                      AND l.item_id = ? AND l.location_id = ? AND l.remaining_qty > 0
+                )
+                """, Boolean.class, tenantId, companyId, warehouseId, itemId, locationId);
+        if (Boolean.TRUE.equals(hasItem)) {
+            throw new BusinessException("L’articolo é presente in questa ubicazione. "
+                    + "Non è possibile aggiungere l’associazione.");
+        }
         validation.validate(tenantId, companyId, warehouseId, locationId);
         jdbc.update("""
                 INSERT INTO item_location_assignment (item_id, location_id) VALUES (?, ?)
