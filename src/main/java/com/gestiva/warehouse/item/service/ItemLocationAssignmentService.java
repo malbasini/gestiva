@@ -7,6 +7,7 @@ import com.gestiva.warehouse.location.repository.WarehouseRepository;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -47,6 +48,41 @@ public class ItemLocationAssignmentService {
         if (items.findByTenantIdAndId(tenantId, itemId).filter(item -> item.isTrackStock()).isEmpty()) {
             throw new BusinessException("Seleziona un prodotto di magazzino.");
         }
+        Long warehouseId = lockLocationWarehouse(tenantId, companyId, locationId);
+        validation.validate(tenantId, companyId, warehouseId, locationId);
+        jdbc.update("""
+                INSERT INTO item_location_assignment (item_id, location_id) VALUES (?, ?)
+                ON DUPLICATE KEY UPDATE location_id = location_id
+                """, itemId, locationId);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void remove(Long tenantId, Long companyId, Long itemId, Long locationId) {
+        Long warehouseId = lockLocationWarehouse(tenantId, companyId, locationId);
+        Boolean hasStock = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM inventory_layer l
+                    JOIN item_location_assignment a ON a.item_id = l.item_id AND a.location_id = l.location_id
+                    WHERE l.tenant_id = ? AND l.company_id = ? AND l.warehouse_id = ?
+                      AND l.item_id = ? AND l.location_id = ? AND l.remaining_qty > 0
+                )
+                """, Boolean.class, tenantId, companyId, warehouseId, itemId, locationId);
+        if (Boolean.TRUE.equals(hasStock)) {
+            throw new BusinessException("L’articolo ha ancora giacenza in questa ubicazione. "
+                    + "Trasferisci o scarica la giacenza prima di rimuovere l’associazione.");
+        }
+
+        jdbc.update("""
+                DELETE a FROM item_location_assignment a
+                JOIN item i ON i.id = a.item_id
+                JOIN warehouse_location loc ON loc.id = a.location_id AND loc.tenant_id = i.tenant_id
+                JOIN warehouse w ON w.id = loc.warehouse_id AND w.tenant_id = loc.tenant_id
+                WHERE w.tenant_id = ? AND w.company_id = ? AND a.item_id = ? AND a.location_id = ?
+                """, tenantId, companyId, itemId, locationId);
+    }
+
+    private Long lockLocationWarehouse(Long tenantId, Long companyId, Long locationId) {
         Long warehouseId = jdbc.query("""
                 SELECT w.id FROM warehouse w
                 JOIN warehouse_location loc ON loc.warehouse_id = w.id AND loc.tenant_id = w.tenant_id
@@ -56,22 +92,7 @@ public class ItemLocationAssignmentService {
 
         warehouses.findByTenantAndCompanyAndIdForUpdate(tenantId, companyId, warehouseId)
                 .orElseThrow(() -> new BusinessException("Magazzino non disponibile."));
-        validation.validate(tenantId, companyId, warehouseId, locationId);
-        jdbc.update("""
-                INSERT INTO item_location_assignment (item_id, location_id) VALUES (?, ?)
-                ON DUPLICATE KEY UPDATE location_id = location_id
-                """, itemId, locationId);
-    }
-
-    @Transactional
-    public void remove(Long tenantId, Long companyId, Long itemId, Long locationId) {
-        jdbc.update("""
-                DELETE a FROM item_location_assignment a
-                JOIN item i ON i.id = a.item_id
-                JOIN warehouse_location loc ON loc.id = a.location_id AND loc.tenant_id = i.tenant_id
-                JOIN warehouse w ON w.id = loc.warehouse_id AND w.tenant_id = loc.tenant_id
-                WHERE w.tenant_id = ? AND w.company_id = ? AND a.item_id = ? AND a.location_id = ?
-                """, tenantId, companyId, itemId, locationId);
+        return warehouseId;
     }
 
     public record LocationChoice(Long id, Long warehouseId, String warehouseCode, String code,

@@ -81,8 +81,12 @@ public class ItemLocationAvailabilityPageController {
 
     @PostMapping("/{id}/locations/assignments/remove")
     public String removeAssignment(@PathVariable Long id, @RequestParam Long locationId, RedirectAttributes flash) {
-        assignments.remove(requireProfessionalTenant(), companyContext.requireCurrentCompanyId(), id, locationId);
-        flash.addFlashAttribute("successMessage", "Associazione rimossa.");
+        try {
+            assignments.remove(requireProfessionalTenant(), companyContext.requireCurrentCompanyId(), id, locationId);
+            flash.addFlashAttribute("successMessage", "Associazione rimossa.");
+        } catch (BusinessException ex) {
+            flash.addFlashAttribute("errorMessage", ex.getMessage());
+        }
         return "redirect:/items/" + id + "/locations";
     }
 

@@ -211,8 +211,8 @@ final class V14FixtureFactory {
     ) {
 
         assertFalse(
-                repository.existsByTenantIdAndItemIdAndLotCode(
-                        TENANT, itemId, code
+                repository.existsByTenantIdAndCompanyIdAndItemIdAndLotCode(
+                        TENANT, null, itemId, code
                 )
         );
 

@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS bank_statement_line (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    tenant_id BIGINT NOT NULL,
+    company_id BIGINT NOT NULL,
+    account_id BIGINT NOT NULL,
+    external_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    booking_date DATE NOT NULL,
+    amount DECIMAL(15, 2) NOT NULL,
+    bank_reference VARCHAR(100) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    journal_line_id BIGINT DEFAULT NULL,
+    reconciled_at TIMESTAMP NULL DEFAULT NULL,
+    reconciled_by VARCHAR(255) DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_bank_statement_external (tenant_id, company_id, account_id, external_id),
+    UNIQUE KEY uk_bank_statement_journal_line (journal_line_id),
+    KEY idx_bank_statement_date (tenant_id, company_id, account_id, booking_date, id),
+    KEY idx_bank_statement_company (tenant_id, company_id),
+    CONSTRAINT fk_bank_statement_company FOREIGN KEY (tenant_id, company_id) REFERENCES company (tenant_id, id),
+    CONSTRAINT fk_bank_statement_account FOREIGN KEY (account_id) REFERENCES account (id),
+    CONSTRAINT fk_bank_statement_journal_line FOREIGN KEY (journal_line_id) REFERENCES journal_entry_line (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
