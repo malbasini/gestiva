@@ -41,6 +41,14 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
             Long referenceId
     );
 
+    @Query(value = """
+            SELECT id FROM journal_entry
+            WHERE tenant_id=:tenantId AND company_id=:companyId
+              AND reference_type=:referenceType AND reference_id=:referenceId AND posted=1
+            LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    Optional<Long> findPostedReferenceForUpdate(Long tenantId, Long companyId, String referenceType, Long referenceId);
+
     List<JournalEntry> findByTenantIdAndCompanyIdOrderByEntryDateDescIdDesc(
             Long tenantId,
             Long companyId

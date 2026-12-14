@@ -154,6 +154,13 @@ public class SupplierCreditNoteAccountingService {
                         "Riga nota di credito non valida.");
             }
 
+            if (entries.findPostedReferenceForUpdate(tenantId, companyId,
+                    com.gestiva.accounting.v2.asset.FixedAssetService.CAPITALIZATION,
+                    line.getOriginalInvoiceLineId()).isPresent()) {
+                throw new BusinessException(
+                        "La riga è collegata a un cespite. Occorre gestire lo storno del cespite prima della nota di credito.");
+            }
+
             BigDecimal rowSubtotal = money(line.getLineSubtotal());
             BigDecimal rowTax = money(line.getTaxAmount());
             BigDecimal rowTotal = money(line.getLineTotal());

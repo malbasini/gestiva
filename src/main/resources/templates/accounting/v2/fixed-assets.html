@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Cespiti</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Cespiti</h1>
+                        <div class="muted">Capitalizzazione, ammortamento e dismissione</div>
+                    </div>
+                    <div class="page-header-right">
+                        <a class="btn btn-outline-secondary" th:href="@{/supplier-invoices}">Scegli fattura fornitore</a>
+                    </div>
+                </div>
+
+                <section th:if="${invoiceId != null}" class="mb-4">
+                    <h2 class="h5">Capitalizza una riga di fattura</h2>
+                    <p th:if="${#lists.isEmpty(result.invoiceLines())}" class="alert alert-info">
+                        Nessuna riga capitalizzabile. Servono una fattura registrata in EUR, un imponibile positivo e una riga priva di note di credito registrate.
+                    </p>
+                    <div th:each="line : ${result.invoiceLines()}" class="border rounded p-3 mb-2">
+                        <h3 class="h6">
+                            <a th:href="@{/supplier-invoices/{id}(id=${line.invoiceId()})}"
+                               th:text="${line.invoiceNumber()}"></a>
+                            <span th:text="${' · Riga ' + line.lineNumber() + ' · ' + line.description()}"></span>
+                        </h3>
+                        <p class="mb-2">
+                            Imponibile <strong th:text="${#numbers.formatDecimal(line.cost(), 1, 'POINT', 2, 'COMMA') + ' €'}"></strong>
+                        </p>
+                        <a th:if="${line.assetId() != null}" class="btn btn-outline-primary btn-sm"
+                           th:href="@{/v2/accounts/fixed-assets(assetId=${line.assetId()})}">Vai al cespite</a>
+                        <form th:if="${line.assetId() == null}" th:action="@{/v2/accounts/fixed-assets/capitalize}"
+                              method="post" class="row g-2 align-items-end">
+                            <input type="hidden" name="invoiceId" th:value="${line.invoiceId()}"/>
+                            <input type="hidden" name="lineId" th:value="${line.id()}"/>
+                            <div class="col-md-4">
+                                <label class="form-label" th:for="${'asset-name-' + line.id()}">Descrizione cespite</label>
+                                <input class="form-control" type="text" name="description" maxlength="180" required
+                                       th:id="${'asset-name-' + line.id()}"
+                                       th:value="${#strings.abbreviate(line.description(), 180)}"/>
+                            </div>
+                            <div class="col-sm-6 col-md-3">
+                                <label class="form-label" th:for="${'asset-date-' + line.id()}">Entrata in funzione</label>
+                                <input class="form-control" type="date" name="inService" required
+                                       th:id="${'asset-date-' + line.id()}"
+                                       th:min="${line.invoiceDate()}" th:value="${line.invoiceDate()}"/>
+                            </div>
+                            <div class="col-sm-6 col-md-2">
+                                <label class="form-label" th:for="${'asset-life-' + line.id()}">Durata (mesi)</label>
+                                <input class="form-control" type="number" name="lifeMonths" min="1" max="600" required
+                                       th:id="${'asset-life-' + line.id()}"/>
+                            </div>
+                            <div class="col-auto">
+                                <button class="btn btn-primary" type="submit">Capitalizza</button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <section th:if="${result.selected() != null}" th:with="asset=${result.selected()}" class="border rounded p-3 mb-4">
+                    <h2 class="h5" th:text="${asset.description()}"></h2>
+                    <p class="muted">
+                        <a th:href="@{/supplier-invoices/{id}(id=${asset.invoiceId()})}" th:text="${asset.invoiceNumber()}"></a>
+                        <span th:text="${' · Riga ' + asset.invoiceLine() + ' · ' + asset.lifeMonths() + ' mesi · Entrata in funzione '
+                                       + #temporals.format(asset.inServiceDate(), 'dd/MM/yyyy')}"></span>
+                    </p>
+                    <dl class="row">
+                        <dt class="col-sm-5">Costo storico</dt>
+                        <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.cost(), 1, 'POINT', 2, 'COMMA') + ' €'}"></dd>
+                        <dt class="col-sm-5">Fondo ammortamento</dt>
+                        <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.fundBalance(), 1, 'POINT', 2, 'COMMA') + ' €'}"></dd>
+                        <dt class="col-sm-5">Valore contabile residuo</dt>
+                        <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.carryingAmount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></dd>
+                        <dt class="col-sm-5">Scrittura di capitalizzazione</dt>
+                        <dd class="col-sm-7">
+                            <a th:href="@{/v2/journal-entries/{id}(id=${asset.capitalizationEntryId()})}"
+                               th:text="${asset.capitalizationNumber()}"></a>
+                        </dd>
+                    </dl>
+                    <div th:if="${result.next() != null}" th:with="quota=${result.next()}">
+                        <h3 class="h6">Prossima quota</h3>
+                        <form th:action="@{/v2/accounts/fixed-assets/depreciation}" method="post"
+                              class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <input type="hidden" name="assetId" th:value="${asset.id()}"/>
+                            <input type="hidden" name="number" th:value="${quota.number()}"/>
+                            <span th:text="${'Quota ' + quota.number() + ' · ' + #temporals.format(quota.date(), 'dd/MM/yyyy') + ' · '
+                                           + #numbers.formatDecimal(quota.amount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></span>
+                            <button class="btn btn-primary" type="submit">Registra quota</button>
+                        </form>
+                    </div>
+                    <p th:if="${result.next() == null and asset.disposal() == null}" class="muted">Piano completato.</p>
+                    <div th:if="${asset.disposal() != null}" th:with="disposal=${asset.disposal()}" class="border rounded p-3 mb-3">
+                        <h3 class="h6">Dismesso · Piano chiuso</h3>
+                        <dl class="row mb-0">
+                            <dt class="col-sm-5">Data di dismissione</dt>
+                            <dd class="col-sm-7" th:text="${#temporals.format(disposal.date(), 'dd/MM/yyyy')}"></dd>
+                            <dt class="col-sm-5">Fondo chiuso</dt>
+                            <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.accumulated(), 1, 'POINT', 2, 'COMMA') + ' €'}"></dd>
+                            <dt class="col-sm-5">Minusvalenza</dt>
+                            <dd class="col-sm-7" th:text="${#numbers.formatDecimal(disposal.loss(), 1, 'POINT', 2, 'COMMA') + ' €'}"></dd>
+                            <dt class="col-sm-5">Scrittura di dismissione</dt>
+                            <dd class="col-sm-7"><a th:href="@{/v2/journal-entries/{id}(id=${disposal.entryId()})}"
+                                                    th:text="${disposal.entryNumber()}"></a></dd>
+                        </dl>
+                        <details class="mt-3">
+                            <summary class="fw-semibold">Storna dismissione</summary>
+                            <p class="muted mt-2 mb-2">
+                                Gestiva inverte Dare e Avere della scrittura
+                                <strong th:text="${disposal.entryNumber()}"></strong>
+                                alla data <strong th:text="${#temporals.format(disposal.date(), 'dd/MM/yyyy')}"></strong>
+                                e ripristina lo stato del cespite e il suo piano.
+                            </p>
+                            <form th:action="@{/v2/accounts/fixed-assets/disposal/reverse}" method="post">
+                                <input type="hidden" name="assetId" th:value="${asset.id()}"/>
+                                <input type="hidden" name="entryId" th:value="${disposal.entryId()}"/>
+                                <button class="btn btn-outline-danger" type="submit">Conferma storno dismissione</button>
+                            </form>
+                        </details>
+                    </div>
+                    <div th:unless="${#lists.isEmpty(result.disposalHistory())}" class="table-responsive">
+                        <table class="table align-middle">
+                            <caption class="caption-top">Dismissioni stornate</caption>
+                            <thead>
+                            <tr>
+                                <th scope="col">Data</th>
+                                <th scope="col">Dismissione</th>
+                                <th scope="col">Storno</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="reversal : ${result.disposalHistory()}">
+                                <td th:text="${#temporals.format(reversal.date(), 'dd/MM/yyyy')}"></td>
+                                <td><a th:href="@{/v2/journal-entries/{id}(id=${reversal.originalEntryId()})}"
+                                       th:text="${reversal.originalEntryNumber()}"></a></td>
+                                <td><a th:href="@{/v2/journal-entries/{id}(id=${reversal.reversalEntryId()})}"
+                                       th:text="${reversal.reversalEntryNumber()}"></a></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <details th:if="${asset.disposal() == null}" class="border rounded p-3 mb-3">
+                        <summary class="fw-semibold">Dismissione senza corrispettivo</summary>
+                        <p class="muted mt-2 mb-2">
+                            Il piano verrà chiuso. La minusvalenza prevista con le quote già registrate è
+                            <strong th:text="${#numbers.formatDecimal(asset.carryingAmount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></strong>.
+                        </p>
+                        <form th:action="@{/v2/accounts/fixed-assets/disposal}" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+                            <input type="hidden" name="assetId" th:value="${asset.id()}"/>
+                            <div>
+                                <label for="disposal-date" class="form-label">Data di dismissione</label>
+                                <input class="form-control" id="disposal-date" type="date" name="date" required
+                                       th:min="${result.earliestDisposalDate()}" max="9999-12-31"/>
+                            </div>
+                            <button class="btn btn-outline-danger" type="submit">Registra dismissione</button>
+                        </form>
+                    </details>
+                    <div th:unless="${#lists.isEmpty(result.posted())}" class="table-responsive">
+                        <table class="table align-middle">
+                            <caption class="caption-top">Quote registrate</caption>
+                            <thead>
+                            <tr>
+                                <th scope="col">Quota</th>
+                                <th scope="col">Data</th>
+                                <th scope="col" class="text-end">Importo</th>
+                                <th scope="col">Scrittura</th>
+                                <th scope="col">Azioni</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="quota : ${result.posted()}">
+                                <td th:text="${quota.number()}"></td>
+                                <td th:text="${#temporals.format(quota.date(), 'dd/MM/yyyy')}"></td>
+                                <td class="text-end" th:text="${#numbers.formatDecimal(quota.amount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
+                                <td><a th:href="@{/v2/journal-entries/{id}(id=${quota.entryId()})}"
+                                       th:text="${quota.entryNumber()}"></a></td>
+                                <td>
+                                    <form th:if="${result.canReverse(quota.entryId())}"
+                                          th:action="@{/v2/accounts/fixed-assets/depreciation/reverse}" method="post">
+                                        <input type="hidden" name="assetId" th:value="${asset.id()}"/>
+                                        <input type="hidden" name="entryId" th:value="${quota.entryId()}"/>
+                                        <button class="btn btn-outline-danger btn-sm" type="submit">Storna ultima quota</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div th:unless="${#lists.isEmpty(result.reversed())}" class="table-responsive">
+                        <table class="table align-middle">
+                            <caption class="caption-top">Quote stornate</caption>
+                            <thead>
+                            <tr>
+                                <th scope="col">Quota</th>
+                                <th scope="col">Data</th>
+                                <th scope="col" class="text-end">Importo stornato</th>
+                                <th scope="col">Scrittura originale</th>
+                                <th scope="col">Storno</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="reversal : ${result.reversed()}" th:with="quota=${reversal.original()}">
+                                <td th:text="${quota.number()}"></td>
+                                <td th:text="${#temporals.format(quota.date(), 'dd/MM/yyyy')}"></td>
+                                <td class="text-end" th:text="${#numbers.formatDecimal(quota.amount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
+                                <td><a th:href="@{/v2/journal-entries/{id}(id=${quota.entryId()})}"
+                                       th:text="${quota.entryNumber()}"></a></td>
+                                <td><a th:href="@{/v2/journal-entries/{id}(id=${reversal.reversalEntryId()})}"
+                                       th:text="${reversal.reversalEntryNumber()}"></a></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <h2 class="h5">Registro cespiti</h2>
+                <p th:if="${#lists.isEmpty(result.assets())}" class="muted">
+                    Nessun cespite in questa pagina. Per crearne uno apri una fattura fornitore registrata.
+                </p>
+                <div th:unless="${#lists.isEmpty(result.assets())}" class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                        <tr>
+                            <th scope="col">Cespite</th>
+                            <th scope="col">Fattura</th>
+                            <th scope="col" class="text-end">Costo storico</th>
+                            <th scope="col" class="text-end">Valore residuo</th>
+                            <th scope="col">Ammortamento</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="asset : ${result.assets()}">
+                            <td><a th:href="@{/v2/accounts/fixed-assets(assetId=${asset.id()},page=${pageIndex})}"
+                                   th:text="${asset.description()}"></a></td>
+                            <td th:text="${asset.invoiceNumber()}"></td>
+                            <td class="text-end" th:text="${#numbers.formatDecimal(asset.cost(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
+                            <td class="text-end" th:text="${#numbers.formatDecimal(asset.carryingAmount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
+                            <td th:text="${asset.disposal() != null ? 'Dismesso' : (asset.carryingAmount().signum() == 0 ? 'Completato' : (asset.accumulated().signum() == 0 ? 'Da iniziare' : 'In corso'))}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <nav th:if="${pageIndex > 0 or result.hasNext()}" class="d-flex gap-2" aria-label="Pagine del registro">
+                    <a th:if="${pageIndex > 0}" class="btn btn-outline-secondary btn-sm"
+                       th:href="@{/v2/accounts/fixed-assets(page=${pageIndex - 1})}">Precedente</a>
+                    <a th:if="${result.hasNext()}" class="btn btn-outline-secondary btn-sm"
+                       th:href="@{/v2/accounts/fixed-assets(page=${pageIndex + 1})}">Successiva</a>
+                </nav>
+            </div>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

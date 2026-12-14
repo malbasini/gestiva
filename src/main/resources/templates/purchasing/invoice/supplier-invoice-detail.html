@@ -87,6 +87,11 @@
                             <i class="bi bi-check-circle"></i>
                             <span>Registra fattura</span>
                         </button>
+                        <a class="btn btn-outline-primary"
+                           xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+                           sec:authorize="hasAnyRole('ADMIN','ACCOUNTING')"
+                           th:if="${supplierInvoice.status == 'REGISTERED'}"
+                           th:href="@{/v2/accounts/fixed-assets(invoiceId=${supplierInvoice.id})}">Capitalizza riga</a>
                         <a class="btn btn-outline-secondary" th:href="@{/supplier-invoices}">
                             <i class="bi bi-arrow-left"></i>
                             <span>Torna alla lista</span>
