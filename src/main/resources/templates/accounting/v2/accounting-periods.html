@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Periodi contabili</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page">
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Periodi contabili</h1>
+                        <p class="muted mb-0">Le registrazioni sono consentite nei mesi aperti della società selezionata.</p>
+                    </div>
+                </div>
+
+                <form th:action="@{/v2/accounts/periods}" method="get" class="d-flex align-items-end gap-2 mb-3">
+                    <div>
+                        <label class="form-label" for="period-year">Anno</label>
+                        <input class="form-control" id="period-year" type="number" name="year" min="1000" max="9999"
+                               th:value="${calendar.year()}" required/>
+                    </div>
+                    <button class="btn btn-outline-primary" type="submit">Mostra</button>
+                </form>
+
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                        <tr>
+                            <th scope="col">Periodo</th>
+                            <th scope="col">Stato</th>
+                            <th scope="col" th:if="${canManagePeriods}">Azioni</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="period : ${calendar.periods()}">
+                            <th scope="row" th:text="${period.label()}"></th>
+                            <td>
+                                <span class="badge" th:classappend="${period.closed() ? 'text-bg-secondary' : 'text-bg-success'}"
+                                      th:text="${period.closed() ? 'Chiuso' : 'Aperto'}"></span>
+                            </td>
+                            <td th:if="${canManagePeriods}">
+                                <details>
+                                    <summary th:text="${period.closed() ? 'Riapri periodo' : 'Chiudi periodo'}"></summary>
+                                    <form th:action="@{/settings/accounting-periods}" method="post" class="mt-2">
+                                        <input type="hidden" name="month" th:value="${period.month()}"/>
+                                        <input type="hidden" name="closed" th:value="${!period.closed()}"/>
+                                        <label class="form-label" th:for="${'reason-' + period.month()}">Motivazione</label>
+                                        <input class="form-control mb-2" th:id="${'reason-' + period.month()}"
+                                               name="reason" maxlength="500" required/>
+                                        <button class="btn btn-outline-primary btn-sm" type="submit"
+                                                th:text="${period.closed() ? 'Conferma riapertura' : 'Conferma chiusura'}"></button>
+                                    </form>
+                                </details>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h2 class="h5 mt-3">Ultime variazioni dell’anno</h2>
+                <p class="muted" th:if="${#lists.isEmpty(calendar.history())}">Nessuna chiusura o riapertura registrata.</p>
+                <div class="table-responsive" th:unless="${#lists.isEmpty(calendar.history())}">
+                    <table class="table align-middle">
+                        <thead>
+                        <tr>
+                            <th scope="col">Data e ora</th>
+                            <th scope="col">Periodo</th>
+                            <th scope="col">Operazione</th>
+                            <th scope="col">Utente</th>
+                            <th scope="col">Motivazione</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="event : ${calendar.history()}">
+                            <td th:text="${#temporals.format(event.at(), 'dd/MM/yyyy HH:mm')}"></td>
+                            <td th:text="${event.periodLabel()}"></td>
+                            <td th:text="${event.closed() ? 'Chiusura' : 'Riapertura'}"></td>
+                            <td th:text="${event.actor()}"></td>
+                            <td th:text="${event.reason()}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

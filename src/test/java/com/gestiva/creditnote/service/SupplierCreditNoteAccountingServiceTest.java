@@ -6,6 +6,7 @@ import com.gestiva.accounting.v2.journal.entity.JournalEntry;
 import com.gestiva.accounting.v2.journal.entity.JournalEntryLine;
 import com.gestiva.accounting.v2.journal.repository.JournalEntryLineRepository;
 import com.gestiva.accounting.v2.journal.repository.JournalEntryRepository;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import com.gestiva.common.exception.BusinessException;
 import com.gestiva.creditnote.entity.CreditNote;
 import com.gestiva.creditnote.entity.CreditNoteLine;
@@ -57,7 +58,7 @@ class SupplierCreditNoteAccountingServiceTest {
 
         service = new SupplierCreditNoteAccountingService(
                 companies, notes, noteLines, invoices,
-                accounts, entries, entryLines, sequences);
+                accounts, entries, entryLines, sequences, mock(AccountingPeriodService.class));
 
         when(companies.resolveCurrentCompanyId()).thenReturn(3L);
     }

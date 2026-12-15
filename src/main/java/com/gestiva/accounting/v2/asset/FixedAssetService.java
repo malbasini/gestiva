@@ -58,6 +58,12 @@ public class FixedAssetService {
             LEFT JOIN fixed_asset a ON a.invoice_line_id=l.id AND a.tenant_id=i.tenant_id AND a.company_id=i.company_id
             WHERE i.tenant_id=? AND i.company_id=? AND i.id=?
               AND i.status='REGISTERED' AND i.currency_code='EUR' AND l.line_subtotal>0
+              AND EXISTS (
+                  SELECT 1 FROM item it
+                  WHERE it.id=l.item_id
+                    AND it.tenant_id=i.tenant_id
+                    AND it.item_type='SERVICE'
+              )
               AND NOT EXISTS (
                  SELECT 1 FROM credit_note n
                  JOIN credit_note_line nl ON nl.credit_note_id=n.id AND nl.tenant_id=n.tenant_id AND nl.company_id=n.company_id
@@ -127,11 +133,14 @@ public class FixedAssetService {
 
     private final JdbcTemplate jdbc;
     private final JournalEntryService journalEntries;
+    private final FixedAssetCategoryService categories;
     private final TenantContext tenantContext;
     private final CompanyContext companyContext;
 
     public FixedAssetService(JdbcTemplate jdbc, JournalEntryService journalEntries,
-                             TenantContext tenantContext, CompanyContext companyContext) {
+                             TenantContext tenantContext, CompanyContext companyContext,
+                               FixedAssetCategoryService categories) {
+        this.categories = categories;
         this.jdbc = jdbc;
         this.journalEntries = journalEntries;
         this.tenantContext = tenantContext;
@@ -155,10 +164,21 @@ public class FixedAssetService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public long capitalize(long invoiceId, long lineId, String description, LocalDate inService, int lifeMonths) {
+        return capitalize(invoiceId, lineId, description,
+                inService, lifeMonths, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public long capitalize(long invoiceId, long lineId,
+                           String description, LocalDate inService,
+                           Integer requestedLifeMonths, Long categoryId) {
+
         Scope scope = scope();
         String name = description == null ? "" : description.strip();
         if (name.isBlank() || name.length() > 180 || inService == null
-                || inService.getYear() < 1000 || inService.getYear() > 9999 || lifeMonths < 1 || lifeMonths > 600) {
+                || inService.getYear() < 1000 || inService.getYear() > 9999
+                || (requestedLifeMonths != null
+                    && (requestedLifeMonths < 1 || requestedLifeMonths > 600))) {
             throw new BusinessException("Indica una descrizione, la data di entrata in funzione e una durata da 1 a 600 mesi.");
         }
 
@@ -170,11 +190,19 @@ public class FixedAssetService {
         }
         var line = jdbc.query(ELIGIBLE_LINES + " AND l.id=?", this::invoiceLine,
                         scope.tenant(), scope.company(), invoiceId, lineId).stream().findFirst()
-                .orElseThrow(() -> new BusinessException("La riga non è capitalizzabile. Verifica registrazione, valuta e note di credito."));
+                .orElseThrow(() -> new BusinessException("La riga non è capitalizzabile. Verifica registrazione, valuta, tipologia articolo e note di credito."));
         if (line.assetId() != null) {
             Asset existing = requireAsset(scope, line.assetId(), false);
-            if (existing.description().equals(name) && existing.inServiceDate().equals(inService)
-                    && existing.lifeMonths() == lifeMonths) {
+            Long existingCategory = jdbc.queryForObject("""
+                    SELECT category_id FROM fixed_asset
+                    WHERE tenant_id=? AND company_id=? AND id=?
+                    """, Long.class, scope.tenant(), scope.company(), existing.id());
+
+            if (existing.description().equals(name)
+                    && existing.inServiceDate().equals(inService)
+                    && (requestedLifeMonths == null
+                        || existing.lifeMonths() == requestedLifeMonths)
+                    && java.util.Objects.equals(existingCategory, categoryId)) {
                 return existing.id();
             }
             throw new BusinessException("La riga è già collegata a un cespite.");
@@ -182,6 +210,18 @@ public class FixedAssetService {
         if (inService.isBefore(line.invoiceDate())) {
             throw new BusinessException("L’entrata in funzione deve decorrere dalla data fattura.");
         }
+        if (categoryId == null || categoryId <= 0) {
+            throw new BusinessException(
+                    "Seleziona una categoria cespite attiva.");
+        }
+
+        FixedAssetCategoryService.Category configuration =
+                categories.requireForCapitalization(categoryId);
+
+        int lifeMonths = requestedLifeMonths == null
+                ? configuration.defaultUsefulLifeMonths()
+                : requestedLifeMonths;
+
         if (inService.plusMonths(lifeMonths - 1L).getYear() > 9999
                 || line.cost().compareTo(BigDecimal.valueOf(lifeMonths, 2)) < 0) {
             throw new BusinessException("Verifica la durata. Il piano deve terminare entro l’anno 9999 e ogni quota deve valere almeno un centesimo.");
@@ -191,9 +231,9 @@ public class FixedAssetService {
         // Keep account creation for concurrent capitalizations in this company serial.
         jdbc.queryForObject("SELECT id FROM company WHERE tenant_id=? AND id=? FOR UPDATE", Long.class,
                 scope.tenant(), scope.company());
-        long asset = fixedAccount(scope, ASSET_ACCOUNT);
-        long fund = fixedAccount(scope, FUND_ACCOUNT);
-        long expense = fixedAccount(scope, DEPRECIATION_ACCOUNT);
+        long asset = configuration.assetAccountId();
+        long fund = configuration.fundAccountId();
+        long expense = configuration.expenseAccountId();
         long entryId = post(scope, line.invoiceDate(), CAPITALIZATION, lineId,
                 "Capitalizzazione " + line.invoiceNumber() + " riga " + line.lineNumber() + " - " + name,
                 asset, sourceAccount, line.cost());
@@ -201,10 +241,16 @@ public class FixedAssetService {
         jdbc.update("""
                 INSERT INTO fixed_asset (tenant_id, company_id, invoice_line_id, description, acquisition_cost,
                         in_service_date, useful_life_months, asset_account_id, fund_account_id, expense_account_id,
-                        capitalization_entry_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        capitalization_entry_id,
+                        category_id, depreciation_method,
+                        gain_account_id, loss_account_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, scope.tenant(), scope.company(), lineId, name, line.cost(), inService, lifeMonths,
-                asset, fund, expense, entryId);
+                asset, fund, expense, entryId,
+                configuration.id(),
+                configuration.depreciationMethod(),
+                configuration.gainAccountId(),
+                configuration.lossAccountId());
         return jdbc.queryForObject("""
                 SELECT id FROM fixed_asset WHERE tenant_id=? AND company_id=? AND invoice_line_id=?
                 """, Long.class, scope.tenant(), scope.company(), lineId);
@@ -318,7 +364,16 @@ public class FixedAssetService {
             // Serialize the setup of the shared loss account for this company.
             jdbc.queryForObject("SELECT id FROM company WHERE tenant_id=? AND id=? FOR UPDATE", Long.class,
                     scope.tenant(), scope.company());
-            lines.add(journalLine(fixedAccount(scope, DISPOSAL_LOSS_ACCOUNT), loss, null));
+            Long configuredLossAccount = jdbc.queryForObject("""
+                    SELECT loss_account_id FROM fixed_asset
+                    WHERE tenant_id=? AND company_id=? AND id=?
+                    """, Long.class, scope.tenant(), scope.company(), assetId);
+
+            long lossAccount = configuredLossAccount == null
+                    ? fixedAccount(scope, DISPOSAL_LOSS_ACCOUNT)
+                    : configuredLossAccount;
+
+            lines.add(journalLine(lossAccount, loss, null));
         }
         lines.add(journalLine(asset.assetAccountId(), null, asset.cost()));
         long entry = post(scope, date, DISPOSAL, assetId,

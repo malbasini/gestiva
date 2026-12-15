@@ -1,0 +1,49 @@
+package com.gestiva.accounting.v2.period;
+
+import com.gestiva.common.exception.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Year;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+public class AccountingPeriodController {
+    private final AccountingPeriodService periods;
+
+    public AccountingPeriodController(AccountingPeriodService periods) {
+        this.periods = periods;
+    }
+
+    @GetMapping("/v2/accounts/periods")
+    public String calendar(@RequestParam(required = false) Integer year, HttpServletRequest request, Model model) {
+        int selected = year == null ? Year.now(ZoneId.of("Europe/Rome")).getValue() : year;
+        model.addAttribute("calendar", periods.calendar(selected));
+        model.addAttribute("canManagePeriods", request.isUserInRole("ADMIN"));
+        return "accounting/v2/accounting-periods";
+    }
+
+    @PostMapping("/settings/accounting-periods")
+    public String changeState(@RequestParam String month, @RequestParam boolean closed,
+                              @RequestParam String reason, RedirectAttributes redirect) {
+        try {
+            YearMonth period = YearMonth.parse(month);
+            boolean changed = periods.changeState(period, closed, reason);
+            redirect.addAttribute("year", period.getYear());
+            redirect.addFlashAttribute("successMessage", closed
+                    ? (changed ? "Periodo chiuso." : "Periodo già chiuso.")
+                    : (changed ? "Periodo riaperto." : "Periodo già aperto."));
+        } catch (DateTimeParseException error) {
+            redirect.addFlashAttribute("errorMessage", "Indica un mese valido.");
+        } catch (BusinessException error) {
+            redirect.addFlashAttribute("errorMessage", error.getMessage());
+        }
+        return "redirect:/v2/accounts/periods";
+    }
+}

@@ -10,6 +10,7 @@ import com.gestiva.accounting.v2.journal.repository.JournalEntryLineRepository;
 import com.gestiva.billing.invoice.repository.InvoiceRepository;
 import com.gestiva.billing.invoice.repository.InvoiceLineRepository;
 import com.gestiva.common.exception.BusinessException;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import com.gestiva.creditnote.entity.CreditNoteLine;
 import com.gestiva.creditnote.repository.CreditNoteRepository;
 import com.gestiva.creditnote.repository.CreditNoteLineRepository;
@@ -44,6 +45,7 @@ public class CustomerCreditNoteAccountingService {
     private final JournalEntryRepository entries;
     private final JournalEntryLineRepository entryLines;
     private final DocumentSequenceService sequences;
+    private final AccountingPeriodService accountingPeriods;
 
     public CustomerCreditNoteAccountingService(
             CompanyContext companyContext,
@@ -54,7 +56,8 @@ public class CustomerCreditNoteAccountingService {
             AccountRepository accounts,
             JournalEntryRepository entries,
             JournalEntryLineRepository entryLines,
-            DocumentSequenceService sequences) {
+            DocumentSequenceService sequences,
+            AccountingPeriodService accountingPeriods) {
 
         this.companyContext = companyContext;
         this.notes = notes;
@@ -65,6 +68,7 @@ public class CustomerCreditNoteAccountingService {
         this.entries = entries;
         this.entryLines = entryLines;
         this.sequences = sequences;
+        this.accountingPeriods = accountingPeriods;
     }
 
     /**
@@ -253,6 +257,7 @@ public class CustomerCreditNoteAccountingService {
 
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, note.getCreditNoteDate());
         entry.setEntryNumber(
                 sequences.nextJournalEntryNumber(
                         tenantId, companyId));

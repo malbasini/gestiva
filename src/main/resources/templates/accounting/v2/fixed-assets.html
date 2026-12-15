@@ -18,14 +18,26 @@
                         <div class="muted">Capitalizzazione, ammortamento e dismissione</div>
                     </div>
                     <div class="page-header-right">
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets/categories}">Categorie cespiti</a>
                         <a class="btn btn-outline-secondary" th:href="@{/supplier-invoices}">Scegli fattura fornitore</a>
                     </div>
                 </div>
 
                 <section th:if="${invoiceId != null}" class="mb-4">
                     <h2 class="h5">Capitalizza una riga di fattura</h2>
+
+                    <div th:if="${#lists.isEmpty(activeCategories)}"
+                         class="alert alert-info">
+
+                        Per acquisire un nuovo cespite configura
+                        almeno una categoria attiva.
+
+                        <a th:href="@{/v2/accounts/fixed-assets/categories}">
+                            Gestisci categorie cespiti
+                        </a>
+                    </div>
                     <p th:if="${#lists.isEmpty(result.invoiceLines())}" class="alert alert-info">
-                        Nessuna riga capitalizzabile. Servono una fattura registrata in EUR, un imponibile positivo e una riga priva di note di credito registrate.
+                        Nessuna riga capitalizzabile. Servono una fattura registrata in EUR, un imponibile positivo, un articolo di tipo SERVICE e una riga priva di note di credito registrate.
                     </p>
                     <div th:each="line : ${result.invoiceLines()}" class="border rounded p-3 mb-2">
                         <h3 class="h6">
@@ -38,7 +50,8 @@
                         </p>
                         <a th:if="${line.assetId() != null}" class="btn btn-outline-primary btn-sm"
                            th:href="@{/v2/accounts/fixed-assets(assetId=${line.assetId()})}">Vai al cespite</a>
-                        <form th:if="${line.assetId() == null}" th:action="@{/v2/accounts/fixed-assets/capitalize}"
+                        <form th:if="${line.assetId() == null and !#lists.isEmpty(activeCategories)}"
+                              th:action="@{/v2/accounts/fixed-assets/capitalize}"
                               method="post" class="row g-2 align-items-end">
                             <input type="hidden" name="invoiceId" th:value="${line.invoiceId()}"/>
                             <input type="hidden" name="lineId" th:value="${line.id()}"/>
@@ -54,10 +67,44 @@
                                        th:id="${'asset-date-' + line.id()}"
                                        th:min="${line.invoiceDate()}" th:value="${line.invoiceDate()}"/>
                             </div>
-                            <div class="col-sm-6 col-md-2">
-                                <label class="form-label" th:for="${'asset-life-' + line.id()}">Durata (mesi)</label>
-                                <input class="form-control" type="number" name="lifeMonths" min="1" max="600" required
+                            <div class="col-md-5">
+                                <label class="form-label"
+                                       th:for="${'asset-category-' + line.id()}">
+                                    Categoria cespite
+                                </label>
+
+                                <select class="form-select"
+                                        name="categoryId" required
+                                        th:id="${'asset-category-' + line.id()}">
+
+                                    <option value="">
+                                        Seleziona categoria
+                                    </option>
+
+                                    <option th:each="category : ${activeCategories}"
+                                            th:value="${category.id()}"
+                                            th:text="${category.code() + ' - ' + category.name() + ' (' + category.defaultUsefulLifeMonths() + ' mesi)'}">
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="col-sm-6 col-md-3">
+                                <label class="form-label"
+                                       th:for="${'asset-life-' + line.id()}">
+                                    Durata (mesi)
+                                </label>
+
+                                <input class="form-control"
+                                       type="number"
+                                       name="lifeMonths"
+                                       min="1" max="600"
+                                       placeholder="Da categoria"
                                        th:id="${'asset-life-' + line.id()}"/>
+
+                                <div class="muted">
+                                    Lascia vuoto per utilizzare
+                                    la durata della categoria.
+                                </div>
                             </div>
                             <div class="col-auto">
                                 <button class="btn btn-primary" type="submit">Capitalizza</button>

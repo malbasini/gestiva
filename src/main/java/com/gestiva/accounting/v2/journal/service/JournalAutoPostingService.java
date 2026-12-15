@@ -10,6 +10,7 @@ import com.gestiva.billing.invoice.entity.Invoice;
 import com.gestiva.billing.invoice.repository.InvoiceRepository;
 import com.gestiva.purchasing.invoice.repository.SupplierInvoiceRepository;
 import com.gestiva.common.exception.BusinessException;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import com.gestiva.settings.sequence.service.DocumentSequenceService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ public class JournalAutoPostingService {
     private final InvoiceRepository invoiceRepository;
     private final SupplierInvoiceRepository supplierInvoiceRepository;
     private final CompanyContext companyContext;
+    private final AccountingPeriodService accountingPeriods;
 
     public JournalAutoPostingService(JournalEntryRepository journalEntryRepository,
                                      JournalEntryLineRepository journalEntryLineRepository,
@@ -36,7 +38,7 @@ public class JournalAutoPostingService {
                                      DocumentSequenceService documentSequenceService,
                                      InvoiceRepository invoiceRepository,
                                      SupplierInvoiceRepository supplierInvoiceRepository,
-                                     CompanyContext companyContext) {
+                                     CompanyContext companyContext, AccountingPeriodService accountingPeriods) {
 
         this.journalEntryRepository = journalEntryRepository;
         this.journalEntryLineRepository = journalEntryLineRepository;
@@ -45,6 +47,7 @@ public class JournalAutoPostingService {
         this.invoiceRepository = invoiceRepository;
         this.supplierInvoiceRepository = supplierInvoiceRepository;
         this.companyContext = companyContext;
+        this.accountingPeriods = accountingPeriods;
     }
 
     public Long postCustomerReceipt(Long tenantId,
@@ -63,6 +66,7 @@ public class JournalAutoPostingService {
         JournalEntry entry = new JournalEntry();
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, entryDate);
         entry.setEntryNumber(nextEntryNumber(tenantId, companyId));
         entry.setEntryDate(entryDate);
         entry.setCausalCode("CUSTOMER_RECEIPT");
@@ -120,6 +124,7 @@ public class JournalAutoPostingService {
         JournalEntry entry = new JournalEntry();
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, entryDate);
         entry.setEntryNumber(nextEntryNumber(tenantId, companyId));
         entry.setEntryDate(entryDate);
         entry.setCausalCode("SUPPLIER_PAYMENT");
@@ -228,6 +233,7 @@ public class JournalAutoPostingService {
         JournalEntry entry = new JournalEntry();
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, entryDate);
         entry.setEntryNumber(nextEntryNumber(tenantId, companyId));
         entry.setEntryDate(entryDate);
         entry.setCausalCode("SALES_INVOICE");
@@ -399,6 +405,7 @@ public class JournalAutoPostingService {
         JournalEntry entry = new JournalEntry();
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, entryDate);
         entry.setEntryNumber(nextEntryNumber(tenantId, companyId));
         entry.setEntryDate(entryDate);
         entry.setCausalCode("PURCHASE_INVOICE");

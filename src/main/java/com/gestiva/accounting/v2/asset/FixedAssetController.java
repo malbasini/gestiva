@@ -20,9 +20,14 @@ public class FixedAssetController {
     private static final String REDIRECT = "redirect:/v2/accounts/fixed-assets";
 
     private final FixedAssetService assets;
+    private final FixedAssetCategoryService categories;
 
-    public FixedAssetController(FixedAssetService assets) {
+    public FixedAssetController(
+            FixedAssetService assets,
+            FixedAssetCategoryService categories) {
+
         this.assets = assets;
+        this.categories = categories;
     }
 
     @GetMapping
@@ -35,6 +40,11 @@ public class FixedAssetController {
             model.addAttribute("errorMessage", error.getMessage());
             model.addAttribute("result", assets.view(pageIndex, null, null));
         }
+        model.addAttribute("activeCategories",
+                invoiceId == null
+                    ? java.util.List.of()
+                    : categories.listActive());
+
         model.addAttribute("invoiceId", invoiceId);
         model.addAttribute("pageIndex", pageIndex);
         return PAGE;
@@ -44,9 +54,12 @@ public class FixedAssetController {
     public String capitalize(@RequestParam long invoiceId, @RequestParam long lineId,
                              @RequestParam String description,
                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inService,
-                             @RequestParam int lifeMonths, RedirectAttributes redirect) {
+                             @RequestParam(required = false) Integer lifeMonths,
+                           @RequestParam(required = false) Long categoryId,
+                           RedirectAttributes redirect) {
         try {
-            long assetId = assets.capitalize(invoiceId, lineId, description, inService, lifeMonths);
+            long assetId = assets.capitalize(invoiceId, lineId, description,
+                    inService, lifeMonths, categoryId);
             redirect.addAttribute("assetId", assetId);
             redirect.addFlashAttribute("successMessage", "Cespite registrato e scrittura di capitalizzazione creata.");
         } catch (BusinessException error) {

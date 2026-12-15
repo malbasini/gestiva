@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -53,6 +54,9 @@ class JournalAutoPostingServiceTest {
 
     @Mock
     private CompanyContext companyContext;
+
+    @Mock
+    private AccountingPeriodService accountingPeriods;
 
     @InjectMocks
     private JournalAutoPostingService service;

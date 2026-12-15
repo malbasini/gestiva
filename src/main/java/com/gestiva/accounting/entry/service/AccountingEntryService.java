@@ -1,6 +1,8 @@
 package com.gestiva.accounting.entry.service;
 
 import com.gestiva.accounting.entry.entity.AccountingEntry;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
+import com.gestiva.security.company.context.CompanyContext;
 import com.gestiva.accounting.entry.entity.AccountingEntryLine;
 import com.gestiva.accounting.entry.repository.AccountingEntryLineRepository;
 import com.gestiva.accounting.entry.repository.AccountingEntryRepository;
@@ -17,11 +19,16 @@ public class AccountingEntryService {
 
     private final AccountingEntryRepository accountingEntryRepository;
     private final AccountingEntryLineRepository accountingEntryLineRepository;
+    private final CompanyContext companyContext;
+    private final AccountingPeriodService accountingPeriods;
 
     public AccountingEntryService(AccountingEntryRepository accountingEntryRepository,
-                                  AccountingEntryLineRepository accountingEntryLineRepository) {
+                                  AccountingEntryLineRepository accountingEntryLineRepository,
+                                  CompanyContext companyContext, AccountingPeriodService accountingPeriods) {
         this.accountingEntryRepository = accountingEntryRepository;
         this.accountingEntryLineRepository = accountingEntryLineRepository;
+        this.companyContext = companyContext;
+        this.accountingPeriods = accountingPeriods;
     }
 
     public Long registerCustomerReceipt(Long tenantId,
@@ -119,6 +126,7 @@ public class AccountingEntryService {
                                        Long referenceId,
                                        String notes) {
 
+        accountingPeriods.requireOpen(tenantId, companyContext.requireCurrentCompanyId(), entryDate);
         BigDecimal scaledAmount = scale(amount);
 
         AccountingEntry entry = new AccountingEntry();

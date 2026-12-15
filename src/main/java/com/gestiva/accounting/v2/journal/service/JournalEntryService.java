@@ -7,6 +7,7 @@ import com.gestiva.accounting.v2.journal.repository.JournalEntryLineRepository;
 import com.gestiva.accounting.v2.journal.repository.JournalEntryRepository;
 import com.gestiva.accounting.v2.journal.web.JournalEntryForm;
 import com.gestiva.common.exception.BusinessException;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import com.gestiva.settings.sequence.service.DocumentSequenceService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,19 +26,21 @@ public class JournalEntryService {
     private final AccountRepository accountRepository;
     private final DocumentSequenceService documentSequenceService;
     private final CompanyContext companyContext;
+    private final AccountingPeriodService accountingPeriods;
 
 
     public JournalEntryService(JournalEntryRepository journalEntryRepository,
                                JournalEntryLineRepository journalEntryLineRepository,
                                AccountRepository accountRepository,
                                DocumentSequenceService documentSequenceService,
-                               CompanyContext companyContext) {
+                               CompanyContext companyContext, AccountingPeriodService accountingPeriods) {
 
         this.journalEntryRepository = journalEntryRepository;
         this.journalEntryLineRepository = journalEntryLineRepository;
         this.accountRepository = accountRepository;
         this.documentSequenceService = documentSequenceService;
         this.companyContext = companyContext;
+        this.accountingPeriods = accountingPeriods;
     }
     public Long createManualEntry(Long tenantId, JournalEntryForm form) {
         return createEntryInternal(tenantId, form, null, null);
@@ -146,6 +149,7 @@ public class JournalEntryService {
         JournalEntry entry = new JournalEntry();
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, form.getEntryDate());
         entry.setEntryNumber(nextEntryNumber(tenantId, companyId));
         entry.setEntryDate(form.getEntryDate());
         entry.setCausalCode(form.getCausalCode());

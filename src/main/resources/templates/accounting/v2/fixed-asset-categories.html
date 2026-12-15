@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Categorie cespiti</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Categorie cespiti</h1>
+                        <div class="muted">
+                            Classificazione e configurazione contabile
+                        </div>
+                    </div>
+
+                    <div class="page-header-right">
+                        <a class="btn btn-outline-secondary"
+                           th:href="@{/v2/accounts/fixed-assets}">
+                            Registro cespiti
+                        </a>
+
+                        <a class="btn btn-primary"
+                           th:href="@{/v2/accounts/fixed-assets/categories}">
+                            Nuova categoria
+                        </a>
+                    </div>
+                </div>
+
+                <section class="border rounded p-3 mb-4"
+                         th:with="data=${submittedInput != null ? submittedInput : selected}">
+
+                    <h2 class="h5"
+                        th:text="${selected == null ? 'Nuova categoria' : 'Modifica categoria'}">
+                    </h2>
+
+                    <form th:action="@{/v2/accounts/fixed-assets/categories/save}"
+                          method="post" class="row g-3">
+
+                        <input th:if="${selected != null}"
+                               type="hidden" name="categoryId"
+                               th:value="${selected.id()}"/>
+
+                        <div class="col-md-3">
+                            <label for="category-code" class="form-label">
+                                Codice
+                            </label>
+                            <input id="category-code"
+                                   class="form-control"
+                                   name="code" maxlength="30" required
+                                   th:value="${data == null ? '' : data.code()}"/>
+                        </div>
+
+                        <div class="col-md-9">
+                            <label for="category-name" class="form-label">
+                                Denominazione
+                            </label>
+                            <input id="category-name"
+                                   class="form-control"
+                                   name="name" maxlength="180" required
+                                   th:value="${data == null ? '' : data.name()}"/>
+                        </div>
+
+                        <div class="col-12">
+                            <label for="category-description" class="form-label">
+                                Descrizione
+                            </label>
+                            <textarea id="category-description"
+                                      class="form-control"
+                                      name="description"
+                                      maxlength="500" rows="2"
+                                      th:text="${data == null ? '' : data.description()}"></textarea>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="category-life" class="form-label">
+                                Vita utile predefinita (mesi)
+                            </label>
+                            <input id="category-life"
+                                   class="form-control"
+                                   type="number"
+                                   name="defaultUsefulLifeMonths"
+                                   min="1" max="600" required
+                                   th:value="${data == null ? '' : data.defaultUsefulLifeMonths()}"/>
+                        </div>
+
+                        <div class="col-md-8">
+                            <label for="category-method" class="form-label">
+                                Metodo di ammortamento
+                            </label>
+                            <input id="category-method"
+                                   class="form-control"
+                                   value="Quote costanti"
+                                   readonly/>
+                        </div>
+
+                        <div class="col-12">
+                            <h3 class="h6">Configurazione contabile</h3>
+                            <p class="muted">
+                                Selezionare cinque conti distinti,
+                                attivi e movimentabili della società.
+                            </p>
+                        </div>
+
+                        
+                        <div class="col-md-6">
+                            <label class="form-label" for="assetAccountId">
+                                Conto immobilizzazioni
+                            </label>
+
+                            <select class="form-select"
+                                    id="assetAccountId" name="assetAccountId" required>
+
+                                <option value="">Seleziona conto</option>
+
+                                <option th:each="account : ${assetAccounts}"
+                                        th:value="${account.id()}"
+                                        th:text="${account.code() + ' - ' + account.name()}"
+                                        th:selected="${data != null and data.assetAccountId() == account.id()}">
+                                </option>
+                            </select>
+
+                            <p class="muted"
+                               th:if="${#lists.isEmpty(assetAccounts)}">
+                                Nessun conto compatibile disponibile.
+                            </p>
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="fundAccountId">
+                                Conto fondo ammortamento
+                            </label>
+
+                            <select class="form-select"
+                                    id="fundAccountId" name="fundAccountId" required>
+
+                                <option value="">Seleziona conto</option>
+
+                                <option th:each="account : ${fundAccounts}"
+                                        th:value="${account.id()}"
+                                        th:text="${account.code() + ' - ' + account.name()}"
+                                        th:selected="${data != null and data.fundAccountId() == account.id()}">
+                                </option>
+                            </select>
+
+                            <p class="muted"
+                               th:if="${#lists.isEmpty(fundAccounts)}">
+                                Nessun conto compatibile disponibile.
+                            </p>
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="expenseAccountId">
+                                Conto costo ammortamento
+                            </label>
+
+                            <select class="form-select"
+                                    id="expenseAccountId" name="expenseAccountId" required>
+
+                                <option value="">Seleziona conto</option>
+
+                                <option th:each="account : ${expenseAccounts}"
+                                        th:value="${account.id()}"
+                                        th:text="${account.code() + ' - ' + account.name()}"
+                                        th:selected="${data != null and data.expenseAccountId() == account.id()}">
+                                </option>
+                            </select>
+
+                            <p class="muted"
+                               th:if="${#lists.isEmpty(expenseAccounts)}">
+                                Nessun conto compatibile disponibile.
+                            </p>
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="gainAccountId">
+                                Conto plusvalenze
+                            </label>
+
+                            <select class="form-select"
+                                    id="gainAccountId" name="gainAccountId" required>
+
+                                <option value="">Seleziona conto</option>
+
+                                <option th:each="account : ${gainAccounts}"
+                                        th:value="${account.id()}"
+                                        th:text="${account.code() + ' - ' + account.name()}"
+                                        th:selected="${data != null and data.gainAccountId() == account.id()}">
+                                </option>
+                            </select>
+
+                            <p class="muted"
+                               th:if="${#lists.isEmpty(gainAccounts)}">
+                                Nessun conto compatibile disponibile.
+                            </p>
+                        </div>
+
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="lossAccountId">
+                                Conto minusvalenze
+                            </label>
+
+                            <select class="form-select"
+                                    id="lossAccountId" name="lossAccountId" required>
+
+                                <option value="">Seleziona conto</option>
+
+                                <option th:each="account : ${lossAccounts}"
+                                        th:value="${account.id()}"
+                                        th:text="${account.code() + ' - ' + account.name()}"
+                                        th:selected="${data != null and data.lossAccountId() == account.id()}">
+                                </option>
+                            </select>
+
+                            <p class="muted"
+                               th:if="${#lists.isEmpty(lossAccounts)}">
+                                Nessun conto compatibile disponibile.
+                            </p>
+                        </div>
+
+
+                        <div class="col-12 d-flex gap-2">
+                            <button class="btn btn-primary" type="submit">
+                                Salva categoria
+                            </button>
+
+                            <a class="btn btn-outline-secondary"
+                               th:href="@{/v2/accounts/fixed-assets/categories}">
+                                Annulla
+                            </a>
+                        </div>
+                    </form>
+                </section>
+
+                <h2 class="h5">Elenco categorie</h2>
+
+                <p class="muted"
+                   th:if="${#lists.isEmpty(categories)}">
+                    Nessuna categoria cespite configurata.
+                </p>
+
+                <div th:unless="${#lists.isEmpty(categories)}"
+                     class="table-responsive">
+
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Codice</th>
+                                <th scope="col">Denominazione</th>
+                                <th scope="col">Durata (mesi)</th>
+                                <th scope="col">Metodo</th>
+                                <th scope="col">Stato</th>
+                                <th scope="col">Azioni</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr th:each="category : ${categories}">
+
+                                <td th:text="${category.code()}"></td>
+                                <td th:text="${category.name()}"></td>
+                                <td th:text="${category.defaultUsefulLifeMonths()}"></td>
+                                <td>Quote costanti</td>
+
+                                <td th:text="${category.active() ? 'Attiva' : 'Inattiva'}"></td>
+
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2">
+
+                                        <a class="btn btn-outline-primary btn-sm"
+                                           th:href="@{/v2/accounts/fixed-assets/categories(categoryId=${category.id()})}">
+                                            Modifica
+                                        </a>
+
+                                        <form th:action="@{/v2/accounts/fixed-assets/categories/active}"
+                                              method="post">
+
+                                            <input type="hidden"
+                                                   name="categoryId"
+                                                   th:value="${category.id()}"/>
+
+                                            <input type="hidden"
+                                                   name="active"
+                                                   th:value="${!category.active()}"/>
+
+                                            <button type="submit"
+                                                    class="btn btn-outline-secondary btn-sm"
+                                                    th:text="${category.active() ? 'Disattiva' : 'Attiva'}">
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="muted">
+                    La disattivazione non elimina la categoria.
+                    La modifica della configurazione non deve
+                    alterare retroattivamente i cespiti già acquisiti.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

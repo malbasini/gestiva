@@ -7,6 +7,7 @@ import com.gestiva.accounting.v2.journal.entity.JournalEntryLine;
 import com.gestiva.accounting.v2.journal.repository.JournalEntryLineRepository;
 import com.gestiva.accounting.v2.journal.repository.JournalEntryRepository;
 import com.gestiva.common.exception.BusinessException;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import com.gestiva.creditnote.repository.CreditNoteLineRepository;
 import com.gestiva.creditnote.repository.CreditNoteRepository;
 import com.gestiva.purchasing.invoice.repository.SupplierInvoiceRepository;
@@ -34,6 +35,7 @@ public class SupplierCreditNoteAccountingService {
     private final JournalEntryRepository entries;
     private final JournalEntryLineRepository entryLines;
     private final DocumentSequenceService sequences;
+    private final AccountingPeriodService accountingPeriods;
 
     public SupplierCreditNoteAccountingService(
             CompanyContext companyContext,
@@ -43,7 +45,8 @@ public class SupplierCreditNoteAccountingService {
             AccountRepository accounts,
             JournalEntryRepository entries,
             JournalEntryLineRepository entryLines,
-            DocumentSequenceService sequences) {
+            DocumentSequenceService sequences,
+            AccountingPeriodService accountingPeriods) {
 
         this.companyContext = companyContext;
         this.creditNotes = creditNotes;
@@ -53,6 +56,7 @@ public class SupplierCreditNoteAccountingService {
         this.entries = entries;
         this.entryLines = entryLines;
         this.sequences = sequences;
+        this.accountingPeriods = accountingPeriods;
     }
 
     /**
@@ -203,6 +207,7 @@ public class SupplierCreditNoteAccountingService {
         JournalEntry entry = new JournalEntry();
         entry.setTenantId(tenantId);
         entry.setCompanyId(companyId);
+        accountingPeriods.requireOpen(tenantId, companyId, note.getCreditNoteDate());
         entry.setEntryNumber(
                 sequences.nextJournalEntryNumber(tenantId, companyId));
         entry.setEntryDate(note.getCreditNoteDate());

@@ -22,6 +22,7 @@ import com.gestiva.settings.sequence.service.DocumentSequenceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.gestiva.accounting.v2.period.AccountingPeriodService;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,6 +55,9 @@ class CustomerCreditNoteAccountingServiceTest {
     @Mock JournalEntryRepository entries;
     @Mock JournalEntryLineRepository entryLines;
     @Mock DocumentSequenceService sequences;
+
+    @Mock
+    private AccountingPeriodService accountingPeriods;
 
     @InjectMocks
     CustomerCreditNoteAccountingService service;

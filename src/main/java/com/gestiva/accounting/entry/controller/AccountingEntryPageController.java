@@ -73,7 +73,8 @@ public class AccountingEntryPageController {
             return "redirect:/accounting-entries/" + entryId;
         }
         catch (BusinessException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            model.addAttribute("errorMessage", ex.getMessage());
+            model.addAttribute("activeMenu", "accountingEntries");
             return "accounting/entry/accounting-entry-form";
         }
     }
