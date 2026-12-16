@@ -1,0 +1,253 @@
+
+<!DOCTYPE html>
+<html lang="it"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1"/>
+    <title>Anagrafica cespiti</title>
+    <link rel="stylesheet"
+          th:href="@{/css/app.css}"/>
+</head>
+<body>
+
+<div class="app-shell">
+
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+
+    <main class="app-main">
+        <div class="page">
+
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+
+            <div class="card">
+
+                <div class="page-header">
+
+                    <div class="page-header-left">
+
+                        <h1 class="page-title">
+                            Anagrafica cespiti
+                        </h1>
+
+                        <div class="muted">
+                            Identificazione e gestione
+                            amministrativa delle immobilizzazioni
+                        </div>
+
+                    </div>
+
+                    <div class="page-header-right">
+
+                        <a class="btn btn-outline-secondary"
+                           th:href="@{/v2/accounts/fixed-assets}">
+                            Operazioni contabili
+                        </a>
+
+                        <a class="btn btn-outline-secondary"
+                           th:href="@{/v2/accounts/fixed-assets/categories}">
+                            Categorie cespiti
+                        </a>
+
+                    </div>
+
+                </div>
+
+                <form method="get"
+                      th:action="@{/v2/accounts/fixed-assets/master}"
+                      class="row g-3 align-items-end mb-4"
+                      th:with="filter=${result.filter()}">
+
+                    <div class="col-md-5">
+
+                        <label for="master-query"
+                               class="form-label">
+                            Ricerca cespite
+                        </label>
+
+                        <input id="master-query"
+                               type="search"
+                               class="form-control"
+                               name="query"
+                               maxlength="180"
+                               placeholder="Codice, descrizione, matricola..."
+                               th:value="${filter.query()}"/>
+
+                    </div>
+
+                    <div class="col-md-3">
+
+                        <label for="master-category"
+                               class="form-label">
+                            Categoria
+                        </label>
+
+                        <select id="master-category"
+                                class="form-select"
+                                name="categoryId">
+
+                            <option value="">
+                                Tutte le categorie
+                            </option>
+
+                            <option th:each="category : ${categories}"
+                                    th:value="${category.id()}"
+                                    th:text="${category.code() + ' - ' + category.name() + (category.active() ? '' : ' (inattiva)')}"
+                                    th:selected="${filter.categoryId() != null and filter.categoryId() == category.id()}">
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-md-2">
+
+                        <label for="master-status"
+                               class="form-label">
+                            Scheda anagrafica
+                        </label>
+
+                        <select id="master-status"
+                                class="form-select"
+                                name="status">
+
+                            <option value="ALL"
+                                    th:selected="${filter.masterStatus().name() == 'ALL'}">
+                                Tutte
+                            </option>
+
+                            <option value="COMPLETE"
+                                    th:selected="${filter.masterStatus().name() == 'COMPLETE'}">
+                                Presenti
+                            </option>
+
+                            <option value="MISSING"
+                                    th:selected="${filter.masterStatus().name() == 'MISSING'}">
+                                Da completare
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-auto">
+
+                        <button class="btn btn-primary"
+                                type="submit">
+                            Cerca
+                        </button>
+
+                        <a class="btn btn-outline-secondary"
+                           th:href="@{/v2/accounts/fixed-assets/master}">
+                            Azzera
+                        </a>
+
+                    </div>
+
+                </form>
+
+                <p class="alert alert-info"
+                   th:if="${#lists.isEmpty(result.items())}">
+                    Nessun cespite trovato per i criteri selezionati.
+                </p>
+
+                <div class="table-responsive"
+                     th:unless="${#lists.isEmpty(result.items())}">
+
+                    <table class="table align-middle">
+
+                        <thead>
+                            <tr>
+                                <th scope="col">Codice</th>
+                                <th scope="col">Denominazione</th>
+                                <th scope="col">Categoria</th>
+                                <th scope="col">Inventario</th>
+                                <th scope="col">Matricola</th>
+                                <th scope="col">Sede</th>
+                                <th scope="col">Entrata in funzione</th>
+                                <th scope="col">Valore storico</th>
+                                <th scope="col">Scheda</th>
+                                <th scope="col">Azioni</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            <tr th:each="asset : ${result.items()}">
+
+                                <td th:text="${asset.assetCode()}"></td>
+
+                                <td th:text="${asset.displayName()}"></td>
+
+                                <td th:text="${asset.categoryName() != null ? asset.categoryName() : 'Non assegnata'}"></td>
+
+                                <td th:text="${asset.inventoryNumber()}"></td>
+
+                                <td th:text="${asset.serialNumber()}"></td>
+
+                                <td th:text="${asset.siteName()}"></td>
+
+                                <td th:text="${#temporals.format(asset.inServiceDate(),'dd/MM/yyyy')}"></td>
+
+                                <td class="text-end"
+                                    th:text="${#numbers.formatDecimal(asset.acquisitionCost(),1,'POINT',2,'COMMA') + ' €'}">
+                                </td>
+
+                                <td th:text="${asset.masterPresent() ? 'Presente' : 'Da completare'}"></td>
+
+                                <td>
+
+                                    <a class="btn btn-outline-primary btn-sm"
+                                       th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.assetId()})}"
+                                       th:text="${asset.masterPresent() ? 'Apri scheda' : 'Completa scheda'}">
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <nav aria-label="Paginazione cespiti"
+                     class="d-flex align-items-center gap-3"
+                     th:with="filter=${result.filter()}">
+
+                    <a th:if="${result.pageIndex() > 0}"
+                       class="btn btn-outline-secondary"
+                       th:href="@{/v2/accounts/fixed-assets/master(page=${result.pageIndex()-1},query=${filter.query()},categoryId=${filter.categoryId()},status=${filter.masterStatus().name()})}">
+                        Precedente
+                    </a>
+
+                    <span th:text="${'Pagina ' + (result.pageIndex()+1)}"></span>
+
+                    <a th:if="${result.hasNext()}"
+                       class="btn btn-outline-secondary"
+                       th:href="@{/v2/accounts/fixed-assets/master(page=${result.pageIndex()+1},query=${filter.query()},categoryId=${filter.categoryId()},status=${filter.masterStatus().name()})}">
+                        Successiva
+                    </a>
+
+                </nav>
+
+                <p class="muted mt-3">
+                    I cespiti senza scheda gestionale possono essere
+                    completati senza generare nuove scritture contabili.
+                    Il codice visualizzato prima del primo salvataggio
+                    è calcolato dall'identificativo del cespite.
+                </p>
+
+            </div>
+
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+
+</div>
+
+</body>
+</html>

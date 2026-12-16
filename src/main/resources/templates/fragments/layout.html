@@ -208,7 +208,17 @@
                             <li><a class="dropdown-item" th:href="@{/v2/journal-entries}">Scritture contabili</a></li>
                             <li><a class="dropdown-item" th:href="@{/payments}">Incassi e pagamenti</a></li>
                             <li><a class="dropdown-item" th:href="@{/v2/accounts/bank-reconciliation}">Riconciliazione bancaria</a></li>
-                            <li><a class="dropdown-item" th:href="@{/v2/accounts/fixed-assets}">Cespiti</a></li>
+                            <li xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+                                sec:authorize="hasAnyRole('ADMIN','ACCOUNTING')">
+                                <a class="dropdown-item"
+                                   th:href="@{/v2/accounts/fixed-assets/master}">Anagrafica cespiti</a>
+                            </li>
+                            <li xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+                                sec:authorize="hasAnyRole('ADMIN','ACCOUNTING')">
+                                <a class="dropdown-item"
+                                   th:href="@{/v2/accounts/fixed-assets/categories}">Categorie cespiti</a>
+                            </li>
+                            <li><a class="dropdown-item" th:href="@{/v2/accounts/fixed-assets}">Operazioni contabili cespiti</a></li>
                             <li><a class="dropdown-item" th:href="@{/vat-registers/sales}">Registro IVA vendite</a></li>
                             <li><a class="dropdown-item" th:href="@{/vat-registers/purchases}">Registro IVA acquisti</a></li>
                             <li><a class="dropdown-item" th:href="@{/vat-registers/settlement}">Liquidazione IVA</a></li>
@@ -239,7 +249,7 @@
                         <i class="bi bi-chevron-down ms-1"></i>
                     </a>
                     <span class="me-3" th:if="${currentUser != null}">
-                     <i class="bi bi-person-circle me-1"></i><span th:text="${currentUser.fullName != null ? currentUser.fullName : 'Marco Albasini'}"></span>
+                     <i class="bi bi-person-circle me-1"></i><span th:text="${currentUser != null ? currentUser.email : 'Utente'}"></span>
                  </span>
                 <form th:action="@{/logout}" method="post" class="m-0">
                   <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>

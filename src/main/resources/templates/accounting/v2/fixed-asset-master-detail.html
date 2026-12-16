@@ -1,0 +1,476 @@
+
+<!DOCTYPE html>
+<html lang="it"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+
+    <meta charset="UTF-8"/>
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1"/>
+
+    <title>Scheda cespite</title>
+
+    <link rel="stylesheet"
+          th:href="@{/css/app.css}"/>
+
+</head>
+<body>
+
+<div class="app-shell">
+
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+
+    <main class="app-main">
+
+        <div class="page">
+
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+
+            <div class="card">
+
+                <div class="page-header">
+
+                    <div class="page-header-left">
+
+                        <h1 class="page-title">
+                            Scheda cespite
+                        </h1>
+
+                        <div class="muted"
+                             th:text="${master.assetCode() + ' - ' + master.displayName()}">
+                        </div>
+
+                    </div>
+
+                    <div class="page-header-right">
+
+                        <a class="btn btn-outline-secondary"
+                           th:href="@{/v2/accounts/fixed-assets/master}">
+                            Elenco cespiti
+                        </a>
+
+                        <a class="btn btn-outline-primary"
+                           th:href="@{/v2/accounts/fixed-assets(assetId=${master.assetId()})}">
+                            Ammortamenti e movimenti
+                        </a>
+
+                    </div>
+
+                </div>
+
+                <div th:unless="${master.masterPresent()}"
+                     class="alert alert-info">
+
+                    Questo cespite non dispone ancora di una
+                    scheda gestionale salvata.
+                    Completa i dati anagrafici e salva.
+
+                </div>
+
+                <section class="border rounded p-3 mb-4">
+
+                    <h2 class="h5">
+                        Dati economici e contabili
+                    </h2>
+
+                    <div class="row g-3 mb-3">
+
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="border rounded p-3 h-100">
+                                <div class="muted">Valore storico</div>
+                                <strong th:text="${#numbers.formatDecimal(accounting.cost(),1,'POINT',2,'COMMA') + ' €'}"></strong>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="border rounded p-3 h-100">
+                                <div class="muted">Fondo ammortamento</div>
+                                <strong th:text="${#numbers.formatDecimal(accounting.fundBalance(),1,'POINT',2,'COMMA') + ' €'}"></strong>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="border rounded p-3 h-100">
+                                <div class="muted">Valore netto contabile</div>
+                                <strong th:text="${#numbers.formatDecimal(accounting.carryingAmount(),1,'POINT',2,'COMMA') + ' €'}"></strong>
+                            </div>
+                        </div>
+
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="border rounded p-3 h-100">
+                                <div class="muted">Stato contabile</div>
+                                <strong th:text="${accounting.disposal() != null ? 'Dismesso' : (accounting.carryingAmount().signum() == 0 ? 'Completamente ammortizzato' : (accounting.accumulated().signum() == 0 ? 'Da ammortizzare' : 'In ammortamento'))}"></strong>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <p class="muted">
+                        Informazioni di sola lettura.
+                        Le variazioni contabili si effettuano
+                        tramite le operazioni dedicate.
+                    </p>
+
+                    <dl class="row">
+
+                        <dt class="col-md-4">
+                            Descrizione contabile originaria
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.accountingDescription()}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Categoria
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.categoryName() != null ? master.categoryName() : 'Non assegnata'}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Valore storico
+                        </dt>
+
+                        <dd class="col-md-8">
+
+                            <strong th:text="${#numbers.formatDecimal(master.acquisitionCost(),1,'POINT',2,'COMMA') + ' €'}"></strong>
+
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Data acquisizione
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.acquisitionDate() != null ? #temporals.format(master.acquisitionDate(),'dd/MM/yyyy') : 'Non disponibile'}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Entrata in funzione
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${#temporals.format(master.inServiceDate(),'dd/MM/yyyy')}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Vita utile
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.usefulLifeMonths() + ' mesi'}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Metodo ammortamento
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.depreciationMethod() == 'STRAIGHT_LINE' ? 'Quote costanti' : master.depreciationMethod()}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Fattura fornitore
+                        </dt>
+
+                        <dd class="col-md-8">
+
+                            <a th:if="${master.invoiceId() != null}"
+                               th:href="@{/supplier-invoices/{id}(id=${master.invoiceId()})}"
+                               th:text="${master.invoiceNumber()}">
+                            </a>
+
+                            <span th:if="${master.invoiceId() == null}">
+                                Documento non disponibile
+                            </span>
+
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Identificativo capitalizzazione
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.capitalizationEntryId()}">
+                        </dd>
+
+                    </dl>
+
+                </section>
+
+                <section class="border rounded p-3 mb-4">
+
+                    <h2 class="h5">
+                        Identificazione e assegnazione del bene
+                    </h2>
+
+                    <form method="post"
+                          class="row g-3"
+                          th:action="@{/v2/accounts/fixed-assets/master/save}">
+
+                        <input type="hidden"
+                               name="assetId"
+                               th:value="${master.assetId()}"/>
+
+                        <input th:if="${master.masterPresent()}"
+                               type="hidden"
+                               name="expectedVersion"
+                               th:value="${master.versionNo()}"/>
+
+                        <div class="col-md-4">
+
+                            <label for="asset-code"
+                                   class="form-label">
+                                Codice cespite
+                            </label>
+
+                            <input id="asset-code"
+                                   class="form-control"
+                                   th:value="${master.assetCode()}"
+                                   readonly/>
+
+                            <div class="muted">
+                                Codice automatico non modificabile.
+                            </div>
+
+                        </div>
+
+                        
+                        <div class="col-md-8">
+
+                            <label for="master-displayName"
+                                   class="form-label">
+                                Denominazione gestionale
+                            </label>
+
+                            <input id="master-displayName"
+                                   class="form-control"
+                                   type="text"
+                                   name="displayName"
+                                   maxlength="180" required
+                                   th:value="${master.displayName()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-inventoryNumber"
+                                   class="form-label">
+                                Numero inventario
+                            </label>
+
+                            <input id="master-inventoryNumber"
+                                   class="form-control"
+                                   type="text"
+                                   name="inventoryNumber"
+                                   maxlength="80"
+                                   th:value="${master.inventoryNumber()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-serialNumber"
+                                   class="form-label">
+                                Matricola
+                            </label>
+
+                            <input id="master-serialNumber"
+                                   class="form-control"
+                                   type="text"
+                                   name="serialNumber"
+                                   maxlength="100"
+                                   th:value="${master.serialNumber()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-manufacturer"
+                                   class="form-label">
+                                Marca
+                            </label>
+
+                            <input id="master-manufacturer"
+                                   class="form-control"
+                                   type="text"
+                                   name="manufacturer"
+                                   maxlength="100"
+                                   th:value="${master.manufacturer()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-model"
+                                   class="form-label">
+                                Modello
+                            </label>
+
+                            <input id="master-model"
+                                   class="form-control"
+                                   type="text"
+                                   name="model"
+                                   maxlength="100"
+                                   th:value="${master.model()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-siteName"
+                                   class="form-label">
+                                Sede
+                            </label>
+
+                            <input id="master-siteName"
+                                   class="form-control"
+                                   type="text"
+                                   name="siteName"
+                                   maxlength="150"
+                                   th:value="${master.siteName()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-physicalLocation"
+                                   class="form-label">
+                                Ubicazione fisica
+                            </label>
+
+                            <input id="master-physicalLocation"
+                                   class="form-control"
+                                   type="text"
+                                   name="physicalLocation"
+                                   maxlength="150"
+                                   th:value="${master.physicalLocation()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-costCenter"
+                                   class="form-label">
+                                Centro di costo
+                            </label>
+
+                            <input id="master-costCenter"
+                                   class="form-control"
+                                   type="text"
+                                   name="costCenter"
+                                   maxlength="100"
+                                   th:value="${master.costCenter()}"/>
+
+                        </div>
+
+
+                        <div class="col-md-6">
+
+                            <label for="master-custodian"
+                                   class="form-label">
+                                Assegnatario
+                            </label>
+
+                            <input id="master-custodian"
+                                   class="form-control"
+                                   type="text"
+                                   name="custodian"
+                                   maxlength="150"
+                                   th:value="${master.custodian()}"/>
+
+                        </div>
+
+
+                        <div class="col-12">
+
+                            <label for="master-notes"
+                                   class="form-label">
+                                Note
+                            </label>
+
+                            <textarea id="master-notes"
+                                      class="form-control"
+                                      name="notes"
+                                      maxlength="2000"
+                                      rows="4"
+                                      th:text="${master.notes()}"></textarea>
+
+                        </div>
+
+                        <div class="col-12 d-flex gap-2">
+
+                            <button type="submit"
+                                    class="btn btn-primary">
+                                Salva anagrafica
+                            </button>
+
+                            <a class="btn btn-outline-secondary"
+                               th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${master.assetId()})}">
+                                Annulla modifiche
+                            </a>
+
+                        </div>
+
+                    </form>
+
+                </section>
+
+                <section th:if="${master.masterPresent()}"
+                         class="border rounded p-3">
+
+                    <h2 class="h6">
+                        Informazioni di registrazione
+                    </h2>
+
+                    <dl class="row">
+
+                        <dt class="col-md-4">
+                            Versione scheda
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${master.versionNo()}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Creazione
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${#temporals.format(master.createdAt(),'dd/MM/yyyy HH:mm')}">
+                        </dd>
+
+                        <dt class="col-md-4">
+                            Ultima modifica
+                        </dt>
+
+                        <dd class="col-md-8"
+                            th:text="${#temporals.format(master.updatedAt(),'dd/MM/yyyy HH:mm')}">
+                        </dd>
+
+                    </dl>
+
+                </section>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+
+</div>
+
+</body>
+</html>

@@ -18,6 +18,8 @@
                         <div class="muted">Capitalizzazione, ammortamento e dismissione</div>
                     </div>
                     <div class="page-header-right">
+                        <a class="btn btn-outline-primary"
+                           th:href="@{/v2/accounts/fixed-assets/master}">Anagrafica cespiti</a>
                         <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets/categories}">Categorie cespiti</a>
                         <a class="btn btn-outline-secondary" th:href="@{/supplier-invoices}">Scegli fattura fornitore</a>
                     </div>
@@ -114,7 +116,13 @@
                 </section>
 
                 <section th:if="${result.selected() != null}" th:with="asset=${result.selected()}" class="border rounded p-3 mb-4">
-                    <h2 class="h5" th:text="${asset.description()}"></h2>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h2 class="h5" th:text="${asset.description()}"></h2>
+                        <a class="btn btn-outline-primary btn-sm"
+                           th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.id()})}">
+                            Apri anagrafica cespite
+                        </a>
+                    </div>
                     <p class="muted">
                         <a th:href="@{/supplier-invoices/{id}(id=${asset.invoiceId()})}" th:text="${asset.invoiceNumber()}"></a>
                         <span th:text="${' · Riga ' + asset.invoiceLine() + ' · ' + asset.lifeMonths() + ' mesi · Entrata in funzione '
