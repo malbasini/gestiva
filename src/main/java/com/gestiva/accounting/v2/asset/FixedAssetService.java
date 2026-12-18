@@ -28,7 +28,7 @@ public class FixedAssetService {
     private static final String DEPRECIATION_REVERSAL = "FIXED_ASSET_DEPRECIATION_REVERSAL";
     private static final int PAGE_SIZE = 50;
     private static final String ASSETS = """
-            SELECT a.*, i.id AS invoice_id, i.invoice_number, l.line_no,
+            SELECT a.*, ao.acquisition_date AS origin_date, ao.document_reference AS origin_document, ao.reason AS origin_reason, i.id AS invoice_id, i.invoice_number, l.line_no,
                    c.entry_number AS capitalization_number,
                    disposal_journal.id AS disposal_entry_id, disposal_journal.entry_date AS disposal_date,
                    disposal_journal.entry_number AS disposal_number, disposal.loss_amount,
@@ -40,8 +40,11 @@ public class FixedAssetService {
                          AND NOT EXISTS (SELECT 1 FROM fixed_asset_depreciation_reversal r WHERE r.original_entry_id=j.id)
                    ), 0.00) AS accumulated
             FROM fixed_asset a
-            JOIN supplier_invoice_line l ON l.id=a.invoice_line_id AND l.tenant_id=a.tenant_id
-            JOIN supplier_invoice i ON i.id=l.supplier_invoice_id AND i.tenant_id=a.tenant_id AND i.company_id=a.company_id
+            LEFT JOIN fixed_asset_origin ao ON ao.asset_id=a.id
+                 AND ao.tenant_id=a.tenant_id AND ao.company_id=a.company_id
+                 AND a.origin_type='DIRECT_ACQUISITION'
+            LEFT JOIN supplier_invoice_line l ON l.id=a.invoice_line_id AND l.tenant_id=a.tenant_id
+            LEFT JOIN supplier_invoice i ON i.id=l.supplier_invoice_id AND i.tenant_id=a.tenant_id AND i.company_id=a.company_id
             JOIN journal_entry c ON c.id=a.capitalization_entry_id AND c.tenant_id=a.tenant_id AND c.company_id=a.company_id
             LEFT JOIN fixed_asset_disposal disposal ON disposal.asset_id=a.id AND NOT EXISTS (
                 SELECT 1 FROM fixed_asset_disposal_reversal r WHERE r.original_entry_id=disposal.journal_entry_id
@@ -49,6 +52,9 @@ public class FixedAssetService {
             LEFT JOIN journal_entry disposal_journal ON disposal_journal.id=disposal.journal_entry_id
                  AND disposal_journal.tenant_id=a.tenant_id AND disposal_journal.company_id=a.company_id
             WHERE a.tenant_id=? AND a.company_id=?
+              AND ((a.origin_type='SUPPLIER_INVOICE' AND i.id IS NOT NULL)
+                OR (a.origin_type='DIRECT_ACQUISITION' AND a.invoice_line_id IS NULL
+                    AND ao.asset_id IS NOT NULL AND ao.counterpart_account_id IS NOT NULL))
             """;
     private static final String ELIGIBLE_LINES = """
             SELECT i.id AS invoice_id, i.invoice_number, i.invoice_date, l.id AS line_id, l.line_no,
@@ -80,7 +86,8 @@ public class FixedAssetService {
     public record ReversedDisposal(long originalEntryId, String originalEntryNumber, long reversalEntryId,
                                    String reversalEntryNumber, LocalDate date) {}
 
-    public record Asset(long id, long invoiceId, String invoiceNumber, int invoiceLine, String description,
+    public record Asset(long id, Long invoiceId, String invoiceNumber, Integer invoiceLine,
+                        String originType, java.time.LocalDate acquisitionDate, String documentReference, String acquisitionReason, String description,
                         BigDecimal cost, LocalDate inServiceDate, int lifeMonths, long assetAccountId,
                         long fundAccountId, long expenseAccountId, long capitalizationEntryId,
                         String capitalizationNumber, BigDecimal accumulated, Disposal disposal) {
@@ -594,7 +601,8 @@ public class FixedAssetService {
         Long disposalEntry = rs.getObject("disposal_entry_id", Long.class);
         Disposal disposal = disposalEntry == null ? null : new Disposal(disposalEntry, rs.getString("disposal_number"),
                 rs.getObject("disposal_date", LocalDate.class), rs.getBigDecimal("loss_amount"));
-        return new Asset(rs.getLong("id"), rs.getLong("invoice_id"), rs.getString("invoice_number"), rs.getInt("line_no"),
+        return new Asset(rs.getLong("id"), rs.getObject("invoice_id", Long.class), rs.getString("invoice_number"), rs.getObject("line_no", Integer.class),
+                rs.getString("origin_type"), rs.getObject("origin_date", java.time.LocalDate.class), rs.getString("origin_document"), rs.getString("origin_reason"),
                 rs.getString("description"), rs.getBigDecimal("acquisition_cost"), rs.getObject("in_service_date", LocalDate.class),
                 rs.getInt("useful_life_months"), rs.getLong("asset_account_id"), rs.getLong("fund_account_id"),
                 rs.getLong("expense_account_id"), rs.getLong("capitalization_entry_id"),

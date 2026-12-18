@@ -22,6 +22,8 @@
                            th:href="@{/v2/accounts/fixed-assets/master}">Anagrafica cespiti</a>
                         <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets/categories}">Categorie cespiti</a>
                         <a class="btn btn-outline-secondary" th:href="@{/supplier-invoices}">Scegli fattura fornitore</a>
+                        <a class="btn btn-primary" th:href="@{/v2/accounts/fixed-assets/acquisition}">Acquisizione diretta</a>
+                        <a class="btn btn-outline-secondary" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" sec:authorize="hasRole('ADMIN')" th:href="@{/v2/accounts/fixed-assets/counterpart-policies}">Contropartite cespiti</a>
                     </div>
                 </div>
 
@@ -124,9 +126,16 @@
                         </a>
                     </div>
                     <p class="muted">
-                        <a th:href="@{/supplier-invoices/{id}(id=${asset.invoiceId()})}" th:text="${asset.invoiceNumber()}"></a>
-                        <span th:text="${' · Riga ' + asset.invoiceLine() + ' · ' + asset.lifeMonths() + ' mesi · Entrata in funzione '
+                        <span th:if="${asset.invoiceId() != null}">Fattura fornitore · </span>
+                        <a th:if="${asset.invoiceId() != null}" th:href="@{/supplier-invoices/{id}(id=${asset.invoiceId()})}" th:text="${asset.invoiceNumber()}"></a>
+                        <span th:if="${asset.invoiceId() != null}" th:text="${' · Riga ' + asset.invoiceLine()}"></span>
+                        <span th:if="${asset.originType() == 'DIRECT_ACQUISITION'}"
+                              th:text="${'Acquisizione autonoma · ' + asset.documentReference() + ' · ' + #temporals.format(asset.acquisitionDate(), 'dd/MM/yyyy')}"></span>
+                        <span th:text="${' · ' + asset.lifeMonths() + ' mesi · Entrata in funzione '
                                        + #temporals.format(asset.inServiceDate(), 'dd/MM/yyyy')}"></span>
+                    </p>
+                    <p th:if="${asset.originType() == 'DIRECT_ACQUISITION'}">
+                        <strong>Motivazione</strong> <span th:text="${asset.acquisitionReason()}"></span>
                     </p>
                     <dl class="row">
                         <dt class="col-sm-5">Costo storico</dt>
@@ -278,14 +287,14 @@
 
                 <h2 class="h5">Registro cespiti</h2>
                 <p th:if="${#lists.isEmpty(result.assets())}" class="muted">
-                    Nessun cespite in questa pagina. Per crearne uno apri una fattura fornitore registrata.
+                    Nessun cespite in questa pagina.
                 </p>
                 <div th:unless="${#lists.isEmpty(result.assets())}" class="table-responsive">
                     <table class="table align-middle">
                         <thead>
                         <tr>
                             <th scope="col">Cespite</th>
-                            <th scope="col">Fattura</th>
+                            <th scope="col">Origine e documento</th>
                             <th scope="col" class="text-end">Costo storico</th>
                             <th scope="col" class="text-end">Valore residuo</th>
                             <th scope="col">Ammortamento</th>
@@ -295,7 +304,7 @@
                         <tr th:each="asset : ${result.assets()}">
                             <td><a th:href="@{/v2/accounts/fixed-assets(assetId=${asset.id()},page=${pageIndex})}"
                                    th:text="${asset.description()}"></a></td>
-                            <td th:text="${asset.invoiceNumber()}"></td>
+                            <td th:text="${asset.invoiceId() != null ? 'Fattura · ' + asset.invoiceNumber() : 'Acquisizione autonoma · ' + asset.documentReference()}"></td>
                             <td class="text-end" th:text="${#numbers.formatDecimal(asset.cost(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
                             <td class="text-end" th:text="${#numbers.formatDecimal(asset.carryingAmount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
                             <td th:text="${asset.disposal() != null ? 'Dismesso' : (asset.carryingAmount().signum() == 0 ? 'Completato' : (asset.accumulated().signum() == 0 ? 'Da iniziare' : 'In corso'))}"></td>

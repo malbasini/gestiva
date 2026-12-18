@@ -172,17 +172,23 @@
                         </dd>
 
                         <dt class="col-md-4">
-                            Fattura fornitore
+                            Origine e documento
                         </dt>
 
                         <dd class="col-md-8">
 
+                            <span th:if="${master.invoiceId() != null}">Fattura fornitore · </span>
                             <a th:if="${master.invoiceId() != null}"
                                th:href="@{/supplier-invoices/{id}(id=${master.invoiceId()})}"
                                th:text="${master.invoiceNumber()}">
                             </a>
 
-                            <span th:if="${master.invoiceId() == null}">
+                            <div th:if="${master.originType() == 'DIRECT_ACQUISITION' and master.documentReference() != null}">
+                                Acquisizione autonoma · <span th:text="${master.documentReference()}"></span>
+                                <span th:if="${master.originAcquisitionDate() != null}" th:text="${#temporals.format(master.originAcquisitionDate(), 'dd/MM/yyyy')}"></span>
+                                <div>Motivazione · <span th:text="${master.acquisitionReason()}"></span></div>
+                            </div>
+                            <span th:if="${master.invoiceId() == null and master.documentReference() == null}">
                                 Documento non disponibile
                             </span>
 

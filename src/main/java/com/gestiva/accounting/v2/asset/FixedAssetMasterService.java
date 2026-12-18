@@ -86,6 +86,7 @@ public class FixedAssetMasterService {
             String depreciationMethod,
             Long invoiceId,
             String invoiceNumber,
+            String originType, java.time.LocalDate originAcquisitionDate, String documentReference, String acquisitionReason,
             long capitalizationEntryId,
             String inventoryNumber,
             String serialNumber,
@@ -141,6 +142,7 @@ public class FixedAssetMasterService {
             a.in_service_date,
             a.useful_life_months,
             a.depreciation_method,
+            a.origin_type, ao.acquisition_date AS origin_date, ao.document_reference AS origin_document, ao.reason AS origin_reason,
             i.id AS invoice_id,
             i.invoice_number,
             a.capitalization_entry_id,
@@ -166,6 +168,9 @@ public class FixedAssetMasterService {
             ON c.id=a.category_id
            AND c.tenant_id=a.tenant_id
            AND c.company_id=a.company_id
+        LEFT JOIN fixed_asset_origin ao ON ao.asset_id=a.id
+                 AND ao.tenant_id=a.tenant_id AND ao.company_id=a.company_id
+                 AND a.origin_type='DIRECT_ACQUISITION'
         LEFT JOIN supplier_invoice_line l
             ON l.id=a.invoice_line_id
            AND l.tenant_id=a.tenant_id
@@ -711,6 +716,7 @@ public class FixedAssetMasterService {
                 rs.getString("depreciation_method"),
                 rs.getObject("invoice_id",Long.class),
                 rs.getString("invoice_number"),
+                rs.getString("origin_type"), rs.getObject("origin_date", java.time.LocalDate.class), rs.getString("origin_document"), rs.getString("origin_reason"),
                 rs.getLong("capitalization_entry_id"),
                 rs.getString("inventory_number"),
                 rs.getString("serial_number"),

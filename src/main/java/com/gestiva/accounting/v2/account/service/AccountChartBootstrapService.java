@@ -113,7 +113,12 @@ public class AccountChartBootstrapService {
                 {"5000", "Costi", "COST", "DEBIT", null, "1", "false"},
                 {"5100", "Acquisti merci", "COST", "DEBIT", "5000", "2", "true"},
                 {"5200", "Costi per servizi", "COST", "DEBIT", "5000", "2", "true"},
-                {"5300", "Spese bancarie", "COST", "DEBIT", "5000", "2", "true"}
+                {"5300", "Spese bancarie", "COST", "DEBIT", "5000", "2", "true"},
+                {"1500", "Immobilizzazioni materiali", "ASSET", "DEBIT", "1000", "2", "true"},
+                {"1590", "Fondo ammortamento immobilizzazioni materiali", "ASSET", "CREDIT", "1000", "2", "true"},
+                {"4500", "Plusvalenze da cessione cespiti", "REVENUE", "CREDIT", "4000", "2", "true"},
+                {"5400", "Ammortamenti immobilizzazioni materiali", "COST", "DEBIT", "5000", "2", "true"},
+                {"5500", "Minusvalenze da dismissione cespiti", "COST", "DEBIT", "5000", "2", "true"}
         };
 
         for (String[] row : accounts) {
