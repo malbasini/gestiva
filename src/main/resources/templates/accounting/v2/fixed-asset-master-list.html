@@ -43,12 +43,12 @@
 
                         <a class="btn btn-outline-secondary"
                            th:href="@{/v2/accounts/fixed-assets}">
-                            Operazioni contabili
+                            <i class="bi bi-list"></i> Operazioni contabili
                         </a>
 
                         <a class="btn btn-outline-secondary"
                            th:href="@{/v2/accounts/fixed-assets/categories}">
-                            Categorie cespiti
+                            <i class="bi bi-bookmark-check-fill"></i> Categorie cespiti
                         </a>
 
                     </div>
@@ -60,7 +60,7 @@
                       class="row g-3 align-items-end mb-4"
                       th:with="filter=${result.filter()}">
 
-                    <div class="col-md-5">
+                    <div class="col-md-3">
 
                         <label for="master-query"
                                class="form-label">
@@ -71,13 +71,13 @@
                                type="search"
                                class="form-control"
                                name="query"
-                               maxlength="180"
+                               maxlength="100"
                                placeholder="Codice, descrizione, matricola..."
                                th:value="${filter.query()}"/>
 
                     </div>
 
-                    <div class="col-md-3">
+                    <div class="col-md-2">
 
                         <label for="master-category"
                                class="form-label">
@@ -102,7 +102,7 @@
 
                     </div>
 
-                    <div class="col-md-2">
+                    <div class="col-md-3">
 
                         <label for="master-status"
                                class="form-label">
@@ -136,12 +136,12 @@
 
                         <button class="btn btn-primary"
                                 type="submit">
-                            Cerca
+                            <i class="bi bi-search"></i> Cerca
                         </button>
 
                         <a class="btn btn-outline-secondary"
                            th:href="@{/v2/accounts/fixed-assets/master}">
-                            Azzera
+                            <i class="bi bi-x-circle"></i> Azzera
                         </a>
 
                     </div>

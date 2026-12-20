@@ -20,7 +20,7 @@
                         <div class="muted">La configurazione non genera scritture contabili.</div>
                     </div>
                     <div class="page-header-right">
-                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}">Torna ai cespiti</a>
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}"><i class="bi bi-arrow-left"></i> Torna ai cespiti</a>
                     </div>
                 </div>
                 <section class="fa-section">
@@ -36,7 +36,7 @@
                                 <option th:each="a : ${accounts}" th:value="${a.id()}" th:text="${a.code()+' - '+a.name()}"></option>
                             </select>
                         </div>
-                        <div class="fa-actions"><button type="submit" class="btn btn-primary" th:disabled="${#lists.isEmpty(accounts)}">Abilita</button></div>
+                        <div class="fa-actions"><button type="submit" class="btn btn-primary" th:disabled="${#lists.isEmpty(accounts)}"><i class="bi bi-check2-circle"></i> Abilita</button></div>
                     </form>
                 </section>
                 <section class="fa-section">

@@ -20,14 +20,14 @@
                         <div class="muted">Acquisizione senza fattura fornitore. Nessuna registrazione IVA o scadenza automatica.</div>
                     </div>
                     <div class="page-header-right">
-                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}">Torna ai cespiti</a>
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}"><i class="bi bi-arrow-left"></i> Torna ai cespiti</a>
                     </div>
                 </div>
                 <div th:if="${#lists.isEmpty(categories) or #lists.isEmpty(counterparts)}" class="alert alert-info">
                     Configura almeno una categoria attiva e una contropartita utilizzabile.
-                    <a th:if="${#lists.isEmpty(categories)}" th:href="@{/v2/accounts/fixed-assets/categories}">Categorie cespiti</a>
+                    <a th:if="${#lists.isEmpty(categories)}" th:href="@{/v2/accounts/fixed-assets/categories}"><i class="bi bi-bookmark-check-fill"></i> Categorie cespiti</a>
                     <a th:if="${#lists.isEmpty(counterparts)}" sec:authorize="hasRole('ADMIN')"
-                       th:href="@{/v2/accounts/fixed-assets/counterpart-policies}">Contropartite</a>
+                       th:href="@{/v2/accounts/fixed-assets/counterpart-policies}"><i class="bi bi-arrow-90deg-up"></i> Contropartite</a>
                 </div>
                 <form id="acq" method="post" th:action="@{/v2/accounts/fixed-assets/acquisition}">
                     <input type="hidden" name="operationKey" th:value="${form.operationKey()}"/>
@@ -114,8 +114,8 @@
                         <span hidden th:each="a : ${accounts}" th:attr="data-account=${a.id()}" th:text="${a.code()+' - '+a.name()}"></span>
                     </section>
                     <div class="fa-actions">
-                        <button class="btn btn-primary" type="submit" th:disabled="${#lists.isEmpty(categories) or #lists.isEmpty(counterparts)}">Conferma acquisizione</button>
-                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}">Annulla</a>
+                        <button class="btn btn-primary" type="submit" th:disabled="${#lists.isEmpty(categories) or #lists.isEmpty(counterparts)}"><i class="bi bi-check-circle me-1"></i> Conferma acquisizione</button>
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}"><i class="bi bi-arrow-left"></i> Annulla</a>
                     </div>
                 </form>
             </div>

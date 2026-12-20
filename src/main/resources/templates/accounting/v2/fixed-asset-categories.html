@@ -30,21 +30,21 @@
                         <a class="btn btn-outline-primary"
                            sec:authorize="hasRole('ADMIN')"
                            th:href="@{/v2/accounts/fixed-assets/account-roles}">
-                            Configura conti cespiti
+                            <i class="bi bi-check2-all"></i> Configura conti cespiti
                         </a>
 
                         <a class="btn btn-outline-primary"
                            th:href="@{/v2/accounts/fixed-assets/master}">
-                            Anagrafica cespiti
+                            <i class="bi bi-c-circle"></i> Anagrafica cespiti
                         </a>
                         <a class="btn btn-outline-secondary"
                            th:href="@{/v2/accounts/fixed-assets}">
-                            Registro cespiti
+                            <i class="bi bi-check2-circle"></i> Registro cespiti
                         </a>
 
                         <a class="btn btn-primary"
                            th:href="@{/v2/accounts/fixed-assets/categories}">
-                            Nuova categoria
+                            <i class="bi bi-bookmark-check-fill"></i> Nuova categoria
                         </a>
                     </div>
                 </div>
@@ -247,12 +247,12 @@
 
                         <div class="col-12 fa-actions">
                             <button class="btn btn-primary" type="submit">
-                                Salva categoria
+                                <i class="bi bi-floppy"></i> Salva categoria
                             </button>
 
                             <a class="btn btn-outline-secondary"
                                th:href="@{/v2/accounts/fixed-assets/categories}">
-                                Annulla
+                                <i class="bi bi-arrow-left"></i> Annulla
                             </a>
                         </div>
                     </form>
@@ -295,7 +295,7 @@
 
                                         <a class="btn btn-outline-primary btn-sm"
                                            th:href="@{/v2/accounts/fixed-assets/categories(categoryId=${category.id()})}">
-                                            Modifica
+                                            <i class="bi bi-pencil-square"></i> Modifica
                                         </a>
 
                                         <form th:action="@{/v2/accounts/fixed-assets/categories/active}"
