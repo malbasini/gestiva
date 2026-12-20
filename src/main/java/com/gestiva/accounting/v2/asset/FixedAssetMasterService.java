@@ -138,7 +138,15 @@ public class FixedAssetMasterService {
             c.code AS category_code,
             c.name AS category_name,
             a.acquisition_cost,
-            i.invoice_date AS acquisition_date,
+            CASE
+                WHEN a.origin_type = 'SUPPLIER_INVOICE'
+                    THEN i.invoice_date
+                WHEN a.origin_type IN (
+                    'DIRECT_ACQUISITION', 'OPENING_BALANCE'
+                )
+                    THEN ao.acquisition_date
+                ELSE NULL
+            END AS acquisition_date,
             a.in_service_date,
             a.useful_life_months,
             a.depreciation_method,
@@ -170,7 +178,9 @@ public class FixedAssetMasterService {
            AND c.company_id=a.company_id
         LEFT JOIN fixed_asset_origin ao ON ao.asset_id=a.id
                  AND ao.tenant_id=a.tenant_id AND ao.company_id=a.company_id
-                 AND a.origin_type='DIRECT_ACQUISITION'
+                 AND a.origin_type IN (
+                      'DIRECT_ACQUISITION', 'OPENING_BALANCE'
+                  )
         LEFT JOIN supplier_invoice_line l
             ON l.id=a.invoice_line_id
            AND l.tenant_id=a.tenant_id

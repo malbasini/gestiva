@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Configurazione conti cespiti</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+    <link rel="stylesheet" th:href="@{/css/fixed-assets.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+
+    <main class="app-main">
+        <div class="page fa-page">
+
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+
+            <div class="card">
+
+                <div class="page-header">
+
+                    <div class="page-header-left">
+
+                        <h1 class="page-title">
+                            Configurazione conti cespiti
+                        </h1>
+
+                        <div class="muted">
+                            Autorizzazioni contabili della società corrente
+                        </div>
+
+                    </div>
+
+                    <div class="page-header-right">
+
+                        <a class="btn btn-outline-secondary"
+                           th:href="@{/v2/accounts/fixed-assets/categories}">
+                            Torna alle categorie
+                        </a>
+
+                    </div>
+
+                </div>
+
+                <div class="alert alert-info">
+                    Abilitare soltanto i conti destinati al ruolo
+                    selezionato. Le autorizzazioni non modificano
+                    le registrazioni contabili o i conti storici
+                    dei cespiti già acquisiti.
+                </div>
+
+                <nav class="fa-role-nav"
+                     aria-label="Ruoli contabili cespiti">
+
+                    <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='ASSET')}"
+                       th:class="${selectedRole.name() == 'ASSET'
+                           ? 'btn btn-primary'
+                           : 'btn btn-outline-primary'}">
+                        Immobilizzazioni
+                    </a>
+
+                    <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='FUND')}"
+                       th:class="${selectedRole.name() == 'FUND'
+                           ? 'btn btn-primary'
+                           : 'btn btn-outline-primary'}">
+                        Fondo ammortamento
+                    </a>
+
+                    <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='EXPENSE')}"
+                       th:class="${selectedRole.name() == 'EXPENSE'
+                           ? 'btn btn-primary'
+                           : 'btn btn-outline-primary'}">
+                        Costi di ammortamento
+                    </a>
+
+                    <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='GAIN')}"
+                       th:class="${selectedRole.name() == 'GAIN'
+                           ? 'btn btn-primary'
+                           : 'btn btn-outline-primary'}">
+                        Plusvalenze
+                    </a>
+
+                    <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='LOSS')}"
+                       th:class="${selectedRole.name() == 'LOSS'
+                           ? 'btn btn-primary'
+                           : 'btn btn-outline-primary'}">
+                        Minusvalenze
+                    </a>
+
+                </nav>
+
+                <section class="fa-section">
+
+                    <h2 class="h5" th:text="${selectedRoleLabel}">
+                        Ruolo contabile
+                    </h2>
+
+                    <h3 class="h6">Conti configurati</h3>
+
+                    <div th:if="${#lists.isEmpty(configured)}"
+                         class="alert alert-warning">
+                        Nessun conto configurato per questo ruolo.
+                    </div>
+
+                    <div class="table-responsive"
+                         th:unless="${#lists.isEmpty(configured)}">
+
+                        <table class="table table-hover align-middle">
+
+                            <thead>
+                                <tr>
+                                    <th>Codice</th>
+                                    <th>Denominazione</th>
+                                    <th>Autorizzazione</th>
+                                    <th>Validità conto</th>
+                                    <th>Azioni</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                <tr th:each="a : ${configured}">
+
+                                    <td class="text-nowrap"
+                                        th:text="${a.code()}"></td>
+
+                                    <td th:text="${a.name()}"></td>
+
+                                    <td>
+
+                                        <span th:if="${a.active()}"
+                                              class="badge bg-success">
+                                            Abilitato
+                                        </span>
+
+                                        <span th:unless="${a.active()}"
+                                              class="badge bg-secondary">
+                                            Disabilitato
+                                        </span>
+
+                                    </td>
+
+                                    <td>
+
+                                        <span th:if="${a.accountActive()
+                                                    and a.leafAccount()
+                                                    and a.compatible()}"
+                                              class="text-success">
+                                            Valido
+                                        </span>
+
+                                        <span th:unless="${a.accountActive()
+                                                        and a.leafAccount()
+                                                        and a.compatible()}"
+                                              class="text-danger">
+                                            Non utilizzabile
+                                        </span>
+
+                                    </td>
+
+                                    <td class="text-nowrap">
+
+                                        <form th:if="${a.active()}"
+                                              method="post"
+                                              th:action="@{/v2/accounts/fixed-assets/account-roles/disable}">
+
+                                            <input type="hidden"
+                                                   name="role"
+                                                   th:value="${selectedRole.name()}"/>
+
+                                            <input type="hidden"
+                                                   name="scope"
+                                                   th:value="${scope}"/>
+
+                                            <input type="hidden"
+                                                   name="accountId"
+                                                   th:value="${a.accountId()}"/>
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger">
+                                                Disabilita
+                                            </button>
+
+                                        </form>
+
+                                        <form th:if="${!a.active()
+                                                    and a.accountActive()
+                                                    and a.leafAccount()
+                                                    and a.compatible()}"
+                                              method="post"
+                                              th:action="@{/v2/accounts/fixed-assets/account-roles/enable}">
+
+                                            <input type="hidden"
+                                                   name="role"
+                                                   th:value="${selectedRole.name()}"/>
+
+                                            <input type="hidden"
+                                                   name="scope"
+                                                   th:value="${scope}"/>
+
+                                            <input type="hidden"
+                                                   name="accountId"
+                                                   th:value="${a.accountId()}"/>
+
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-success">
+                                                Riattiva
+                                            </button>
+
+                                        </form>
+
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+                <section class="fa-section">
+
+                    <h2 class="h5">Abilita un conto</h2>
+
+                    <p class="muted">
+                        Sono disponibili soltanto conti attivi,
+                        movimentabili e compatibili per tipologia
+                        e natura contabile.
+                    </p>
+
+                    <div th:if="${#lists.isEmpty(candidates)}"
+                         class="alert alert-secondary">
+                        Nessun ulteriore conto disponibile.
+                    </div>
+
+                    <form th:unless="${#lists.isEmpty(candidates)}"
+                          method="post"
+                          class="row g-3 align-items-end"
+                          th:action="@{/v2/accounts/fixed-assets/account-roles/enable}">
+
+                        <input type="hidden"
+                               name="role"
+                               th:value="${selectedRole.name()}"/>
+
+                        <input type="hidden"
+                               name="scope"
+                               th:value="${scope}"/>
+
+                        <div class="col-md-9">
+
+                            <label for="accountId"
+                                   class="form-label">
+                                Conto contabile
+                            </label>
+
+                            <select id="accountId"
+                                    name="accountId"
+                                    class="form-select"
+                                    required>
+
+                                <option value="">
+                                    Seleziona un conto
+                                </option>
+
+                                <option th:each="a : ${candidates}"
+                                        th:value="${a.accountId()}"
+                                        th:text="${a.code() + ' - ' + a.name()}">
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        <div class="col-md-3">
+
+                            <button type="submit"
+                                    class="btn btn-primary">
+                                Abilita
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                </section>
+
+                <p class="muted">
+                    Non è possibile disabilitare un conto utilizzato
+                    da una categoria cespiti attiva.
+                </p>
+
+            </div>
+
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

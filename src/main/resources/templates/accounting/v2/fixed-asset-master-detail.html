@@ -13,6 +13,7 @@
     <link rel="stylesheet"
           th:href="@{/css/app.css}"/>
 
+    <link rel="stylesheet" th:href="@{/css/fixed-assets.css}"/>
 </head>
 <body>
 
@@ -22,7 +23,7 @@
 
     <main class="app-main">
 
-        <div class="page">
+        <div class="page fa-page">
 
             <div th:replace="~{fragments/layout :: flashMessages}"></div>
 
@@ -67,37 +68,37 @@
 
                 </div>
 
-                <section class="border rounded p-3 mb-4">
+                <section class="fa-section">
 
                     <h2 class="h5">
                         Dati economici e contabili
                     </h2>
 
-                    <div class="row g-3 mb-3">
+                    <div class="fa-kpis">
 
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="border rounded p-3 h-100">
+                        <div>
+                            <div class="fa-kpi">
                                 <div class="muted">Valore storico</div>
                                 <strong th:text="${#numbers.formatDecimal(accounting.cost(),1,'POINT',2,'COMMA') + ' €'}"></strong>
                             </div>
                         </div>
 
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="border rounded p-3 h-100">
+                        <div>
+                            <div class="fa-kpi">
                                 <div class="muted">Fondo ammortamento</div>
                                 <strong th:text="${#numbers.formatDecimal(accounting.fundBalance(),1,'POINT',2,'COMMA') + ' €'}"></strong>
                             </div>
                         </div>
 
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="border rounded p-3 h-100">
+                        <div>
+                            <div class="fa-kpi">
                                 <div class="muted">Valore netto contabile</div>
                                 <strong th:text="${#numbers.formatDecimal(accounting.carryingAmount(),1,'POINT',2,'COMMA') + ' €'}"></strong>
                             </div>
                         </div>
 
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="border rounded p-3 h-100">
+                        <div>
+                            <div class="fa-kpi">
                                 <div class="muted">Stato contabile</div>
                                 <strong th:text="${accounting.disposal() != null ? 'Dismesso' : (accounting.carryingAmount().signum() == 0 ? 'Completamente ammortizzato' : (accounting.accumulated().signum() == 0 ? 'Da ammortizzare' : 'In ammortamento'))}"></strong>
                             </div>
@@ -111,71 +112,61 @@
                         tramite le operazioni dedicate.
                     </p>
 
-                    <dl class="row">
+                    <dl class="fa-facts">
 
-                        <dt class="col-md-4">
+                        <dt>
                             Descrizione contabile originaria
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.accountingDescription()}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Categoria
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.categoryName() != null ? master.categoryName() : 'Non assegnata'}">
                         </dd>
 
-                        <dt class="col-md-4">
-                            Valore storico
-                        </dt>
-
-                        <dd class="col-md-8">
-
-                            <strong th:text="${#numbers.formatDecimal(master.acquisitionCost(),1,'POINT',2,'COMMA') + ' €'}"></strong>
-
-                        </dd>
-
-                        <dt class="col-md-4">
+                        <dt>
                             Data acquisizione
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.acquisitionDate() != null ? #temporals.format(master.acquisitionDate(),'dd/MM/yyyy') : 'Non disponibile'}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Entrata in funzione
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${#temporals.format(master.inServiceDate(),'dd/MM/yyyy')}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Vita utile
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.usefulLifeMonths() + ' mesi'}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Metodo ammortamento
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.depreciationMethod() == 'STRAIGHT_LINE' ? 'Quote costanti' : master.depreciationMethod()}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Origine e documento
                         </dt>
 
-                        <dd class="col-md-8">
+                        <dd>
 
                             <span th:if="${master.invoiceId() != null}">Fattura fornitore · </span>
                             <a th:if="${master.invoiceId() != null}"
@@ -194,11 +185,11 @@
 
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Identificativo capitalizzazione
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.capitalizationEntryId()}">
                         </dd>
 
@@ -206,7 +197,7 @@
 
                 </section>
 
-                <section class="border rounded p-3 mb-4">
+                <section class="fa-section">
 
                     <h2 class="h5">
                         Identificazione e assegnazione del bene
@@ -413,7 +404,7 @@
 
                         </div>
 
-                        <div class="col-12 d-flex gap-2">
+                        <div class="col-12 fa-actions">
 
                             <button type="submit"
                                     class="btn btn-primary">
@@ -432,35 +423,35 @@
                 </section>
 
                 <section th:if="${master.masterPresent()}"
-                         class="border rounded p-3">
+                         class="fa-section">
 
                     <h2 class="h6">
                         Informazioni di registrazione
                     </h2>
 
-                    <dl class="row">
+                    <dl class="fa-facts">
 
-                        <dt class="col-md-4">
+                        <dt>
                             Versione scheda
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${master.versionNo()}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Creazione
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${#temporals.format(master.createdAt(),'dd/MM/yyyy HH:mm')}">
                         </dd>
 
-                        <dt class="col-md-4">
+                        <dt>
                             Ultima modifica
                         </dt>
 
-                        <dd class="col-md-8"
+                        <dd
                             th:text="${#temporals.format(master.updatedAt(),'dd/MM/yyyy HH:mm')}">
                         </dd>
 

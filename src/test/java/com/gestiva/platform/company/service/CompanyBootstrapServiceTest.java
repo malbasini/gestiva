@@ -1,6 +1,7 @@
 package com.gestiva.platform.company.service;
 
 import com.gestiva.accounting.v2.account.service.AccountChartBootstrapService;
+import com.gestiva.accounting.v2.asset.FixedAssetAccountRoleBootstrapService;
 import com.gestiva.platform.company.repository.CompanyRepository;
 import com.gestiva.settings.company.repository.CompanySettingsRepository;
 import com.gestiva.settings.sequence.repository.DocumentSequenceRepository;
@@ -37,6 +38,9 @@ class CompanyBootstrapServiceTest {
     @Mock
     private AccountChartBootstrapService accountChartBootstrapService;
 
+    @Mock
+    private FixedAssetAccountRoleBootstrapService fixedAssetAccountRoleBootstrapService;
+
     @InjectMocks
     private CompanyBootstrapService service;
 
@@ -59,7 +63,8 @@ class CompanyBootstrapServiceTest {
         verifyNoInteractions(
                 companySettingsRepository,
                 documentSequenceRepository,
-                accountChartBootstrapService
+                accountChartBootstrapService,
+                fixedAssetAccountRoleBootstrapService
         );
     }
 
@@ -109,6 +114,10 @@ class CompanyBootstrapServiceTest {
 
         service.initializeCompany(TENANT_ID, COMPANY_ID);
 
+        verify(fixedAssetAccountRoleBootstrapService)
+                .initializeStandardRoles(TENANT_ID, COMPANY_ID);
+
+
         verify(companyRepository)
                 .findByTenantIdAndIdForUpdate(TENANT_ID, COMPANY_ID);
 
@@ -149,7 +158,8 @@ class CompanyBootstrapServiceTest {
                 companyRepository,
                 companySettingsRepository,
                 documentSequenceRepository,
-                accountChartBootstrapService
+                accountChartBootstrapService,
+                fixedAssetAccountRoleBootstrapService
         );
     }
 
@@ -190,6 +200,10 @@ class CompanyBootstrapServiceTest {
                 )).thenReturn(List.of(quote, invoice));
 
         service.initializeCompany(TENANT_ID, COMPANY_ID);
+
+        verify(fixedAssetAccountRoleBootstrapService)
+                .initializeStandardRoles(TENANT_ID, COMPANY_ID);
+
 
         verify(companySettingsRepository, never()).save(any());
 
@@ -279,7 +293,8 @@ void initializeCompany_shouldNotAccessAnotherTenantCompany() {
     verifyNoInteractions(
             companySettingsRepository,
             documentSequenceRepository,
-            accountChartBootstrapService
+            accountChartBootstrapService,
+                fixedAssetAccountRoleBootstrapService
     );
   }
 
@@ -336,7 +351,9 @@ void initializeCompany_shouldPropagateAccountingBootstrapFailure() {
             .initializeDefaultChartOfAccounts(
                     TENANT_ID, COMPANY_ID
             );
-     }  
+     
+        verifyNoInteractions(fixedAssetAccountRoleBootstrapService);
+    }  
 
     @Test
     void initializeCompany_shouldAcquireLockBeforeInitialization() {
@@ -366,7 +383,8 @@ void initializeCompany_shouldPropagateAccountingBootstrapFailure() {
                 companyRepository,
                 companySettingsRepository,
                 documentSequenceRepository,
-                accountChartBootstrapService
+                accountChartBootstrapService,
+                fixedAssetAccountRoleBootstrapService
         );
 
         order.verify(companyRepository)
@@ -385,6 +403,56 @@ void initializeCompany_shouldPropagateAccountingBootstrapFailure() {
 
         order.verify(accountChartBootstrapService)
                 .initializeDefaultChartOfAccounts(TENANT_ID, COMPANY_ID);
+
+        order.verify(fixedAssetAccountRoleBootstrapService)
+                .initializeStandardRoles(TENANT_ID, COMPANY_ID);
+    }
+
+
+    @Test
+    void initializeCompany_shouldPropagateFixedAssetRoleFailure() {
+
+        Company company = new Company();
+
+        when(companyRepository.findByTenantIdAndIdForUpdate(
+                TENANT_ID, COMPANY_ID))
+                .thenReturn(Optional.of(company));
+
+        when(companyRepository.findByTenantIdAndId(
+                TENANT_ID, COMPANY_ID))
+                .thenReturn(Optional.of(company));
+
+        when(companySettingsRepository.findByTenantIdAndCompanyId(
+                TENANT_ID, COMPANY_ID))
+                .thenReturn(Optional.of(new CompanySettings()));
+
+        when(documentSequenceRepository
+                .findByTenantIdAndCompanyIdOrderByDocumentTypeAsc(
+                        TENANT_ID, COMPANY_ID))
+                .thenReturn(List.of());
+
+        IllegalStateException failure =
+                new IllegalStateException("Fixed asset role failure");
+
+        doThrow(failure)
+                .when(fixedAssetAccountRoleBootstrapService)
+                .initializeStandardRoles(TENANT_ID, COMPANY_ID);
+
+        IllegalStateException actual = assertThrows(
+                IllegalStateException.class,
+                () -> service.initializeCompany(TENANT_ID, COMPANY_ID));
+
+        org.junit.jupiter.api.Assertions.assertSame(failure, actual);
+
+        org.mockito.InOrder order = inOrder(
+                accountChartBootstrapService,
+                fixedAssetAccountRoleBootstrapService);
+
+        order.verify(accountChartBootstrapService)
+                .initializeDefaultChartOfAccounts(TENANT_ID, COMPANY_ID);
+
+        order.verify(fixedAssetAccountRoleBootstrapService)
+                .initializeStandardRoles(TENANT_ID, COMPANY_ID);
     }
 
 }

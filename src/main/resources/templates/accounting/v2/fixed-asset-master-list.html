@@ -9,6 +9,7 @@
     <title>Anagrafica cespiti</title>
     <link rel="stylesheet"
           th:href="@{/css/app.css}"/>
+    <link rel="stylesheet" th:href="@{/css/fixed-assets.css}"/>
 </head>
 <body>
 
@@ -17,7 +18,7 @@
     <div th:replace="~{fragments/layout :: appHeader}"></div>
 
     <main class="app-main">
-        <div class="page">
+        <div class="page fa-page">
 
             <div th:replace="~{fragments/layout :: flashMessages}"></div>
 
@@ -131,7 +132,7 @@
 
                     </div>
 
-                    <div class="col-auto">
+                    <div class="col-auto fa-filter-actions">
 
                         <button class="btn btn-primary"
                                 type="submit">
@@ -155,58 +156,56 @@
                 <div class="table-responsive"
                      th:unless="${#lists.isEmpty(result.items())}">
 
-                    <table class="table align-middle">
+                    <table class="table align-middle fa-master-table">
 
+                        <colgroup>
+                            <col style="width: 21%"/>
+                            <col style="width: 13%"/>
+                            <col style="width: 18%"/>
+                            <col style="width: 15%"/>
+                            <col style="width: 10%"/>
+                            <col style="width: 10%"/>
+                            <col style="width: 13%"/>
+                        </colgroup>
                         <thead>
                             <tr>
-                                <th scope="col">Codice</th>
-                                <th scope="col">Denominazione</th>
+                                <th scope="col">Cespite</th>
                                 <th scope="col">Categoria</th>
-                                <th scope="col">Inventario</th>
-                                <th scope="col">Matricola</th>
+                                <th scope="col">Inventario / matricola</th>
                                 <th scope="col">Sede</th>
                                 <th scope="col">Entrata in funzione</th>
-                                <th scope="col">Valore storico</th>
-                                <th scope="col">Scheda</th>
-                                <th scope="col">Azioni</th>
+                                <th scope="col" class="fa-value">Valore storico</th>
+                                <th scope="col">Scheda anagrafica</th>
                             </tr>
                         </thead>
 
                         <tbody>
-
                             <tr th:each="asset : ${result.items()}">
-
-                                <td th:text="${asset.assetCode()}"></td>
-
-                                <td th:text="${asset.displayName()}"></td>
-
-                                <td th:text="${asset.categoryName() != null ? asset.categoryName() : 'Non assegnata'}"></td>
-
-                                <td th:text="${asset.inventoryNumber()}"></td>
-
-                                <td th:text="${asset.serialNumber()}"></td>
-
-                                <td th:text="${asset.siteName()}"></td>
-
-                                <td th:text="${#temporals.format(asset.inServiceDate(),'dd/MM/yyyy')}"></td>
-
-                                <td class="text-end"
-                                    th:text="${#numbers.formatDecimal(asset.acquisitionCost(),1,'POINT',2,'COMMA') + ' €'}">
+                                <td class="fa-master-identity">
+                                    <strong th:text="${asset.displayName()}"></strong>
+                                    <span class="fa-master-code" th:text="${asset.assetCode()}"></span>
                                 </td>
-
-                                <td th:text="${asset.masterPresent() ? 'Presente' : 'Da completare'}"></td>
-
-                                <td>
-
-                                    <a class="btn btn-outline-primary btn-sm"
-                                       th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.assetId()})}"
-                                       th:text="${asset.masterPresent() ? 'Apri scheda' : 'Completa scheda'}">
-                                    </a>
-
+                                <td class="fa-master-text" th:text="${asset.categoryName() != null ? asset.categoryName() : 'Non assegnata'}"></td>
+                                <td class="fa-master-identifiers">
+                                    <div><span class="fa-master-label">Inventario</span>
+                                        <span th:text="${asset.inventoryNumber() != null and !#strings.isEmpty(asset.inventoryNumber()) ? asset.inventoryNumber() : '—'}"></span>
+                                    </div>
+                                    <div><span class="fa-master-label">Matricola</span>
+                                        <span th:text="${asset.serialNumber() != null and !#strings.isEmpty(asset.serialNumber()) ? asset.serialNumber() : '—'}"></span>
+                                    </div>
                                 </td>
-
+                                <td class="fa-master-text" th:text="${asset.siteName() != null and !#strings.isEmpty(asset.siteName()) ? asset.siteName() : '—'}"></td>
+                                <td class="fa-date" th:text="${#temporals.format(asset.inServiceDate(),'dd/MM/yyyy')}"></td>
+                                <td class="fa-value" th:text="${#numbers.formatDecimal(asset.acquisitionCost(),1,'POINT',2,'COMMA') + ' €'}"></td>
+                                <td class="fa-master-action">
+                                    <div class="fa-master-action-stack">
+                                        <span class="fa-status-chip" th:classappend="${asset.masterPresent() ? 'is-active' : 'is-inactive'}" th:text="${asset.masterPresent() ? 'Presente' : 'Da completare'}"></span>
+                                        <a class="btn btn-outline-primary btn-sm"
+                                           th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.assetId()})}"
+                                           th:text="${asset.masterPresent() ? 'Apri scheda' : 'Completa scheda'}"></a>
+                                    </div>
+                                </td>
                             </tr>
-
                         </tbody>
 
                     </table>

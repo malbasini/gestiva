@@ -154,6 +154,75 @@ public class FixedAssetService {
         this.companyContext = companyContext;
     }
 
+    // Diagnostic presentation only: capitalization still uses ELIGIBLE_LINES
+    // and the original transactional validations, without any relaxed predicate.
+    public record InvoiceLineExclusion(int lineNumber, String description, List<String> reasons) {}
+
+    public record InvoiceEligibility(String invoiceNumber, String currency, int lineCount,
+                                     List<InvoiceLineExclusion> excluded) {}
+
+    @Transactional(readOnly = true)
+    public InvoiceEligibility invoiceEligibility(long invoiceId) {
+        Scope scope = scope();
+        var header = jdbc.query("""
+                SELECT invoice_number, currency_code
+                FROM supplier_invoice
+                WHERE tenant_id=? AND company_id=? AND id=?
+                """, (rs, row) -> new InvoiceEligibility(rs.getString("invoice_number"),
+                        rs.getString("currency_code"), 0, List.of()),
+                scope.tenant(), scope.company(), invoiceId);
+        if (header.isEmpty()) {
+            return null;
+        }
+        var diagnostics = jdbc.query("""
+                SELECT l.line_no, l.description,
+                       (i.status='REGISTERED') AS registered,
+                       (i.currency_code='EUR') AS euro,
+                       (l.line_subtotal>0) AS positive_amount,
+                       it.item_type,
+                       (it.item_type='SERVICE') AS service_item,
+                       EXISTS (
+                           SELECT 1 FROM credit_note n
+                           JOIN credit_note_line nl ON nl.credit_note_id=n.id
+                               AND nl.tenant_id=n.tenant_id AND nl.company_id=n.company_id
+                           WHERE n.tenant_id=i.tenant_id AND n.company_id=i.company_id
+                             AND n.original_invoice_id=i.id
+                             AND n.credit_note_type='SUPPLIER' AND n.status='REGISTERED'
+                             AND nl.original_invoice_line_id=l.id
+                       ) AS registered_credit_note
+                FROM supplier_invoice i
+                JOIN supplier_invoice_line l ON l.supplier_invoice_id=i.id AND l.tenant_id=i.tenant_id
+                LEFT JOIN item it ON it.id=l.item_id AND it.tenant_id=i.tenant_id
+                WHERE i.tenant_id=? AND i.company_id=? AND i.id=?
+                ORDER BY l.line_no
+                """, (rs, row) -> {
+                    var reasons = new ArrayList<String>();
+                    if (!rs.getBoolean("registered")) {
+                        reasons.add("Fattura non registrata.");
+                    }
+                    if (!rs.getBoolean("euro")) {
+                        reasons.add("Valuta diversa da EUR.");
+                    }
+                    if (!rs.getBoolean("positive_amount")) {
+                        reasons.add("Imponibile non positivo.");
+                    }
+                    if (!rs.getBoolean("service_item")) {
+                        String itemType = rs.getString("item_type");
+                        reasons.add(itemType == null
+                                ? "Articolo non disponibile."
+                                : "Tipo articolo " + itemType + ": il flusso richiede SERVICE.");
+                    }
+                    if (rs.getBoolean("registered_credit_note")) {
+                        reasons.add("Riga collegata a una nota di credito fornitore registrata.");
+                    }
+                    return new InvoiceLineExclusion(rs.getInt("line_no"), rs.getString("description"),
+                            List.copyOf(reasons));
+                }, scope.tenant(), scope.company(), invoiceId);
+        var invoice = header.getFirst();
+        return new InvoiceEligibility(invoice.invoiceNumber(), invoice.currency(), diagnostics.size(),
+                diagnostics.stream().filter(line -> !line.reasons().isEmpty()).toList());
+    }
+
     @Transactional(readOnly = true)
     public Page view(int page, Long invoiceId, Long assetId) {
         Scope scope = scope();

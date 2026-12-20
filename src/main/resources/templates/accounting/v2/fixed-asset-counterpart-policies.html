@@ -1,1 +1,72 @@
-<!DOCTYPE html><html lang="it" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"><head><meta charset="UTF-8"/><title>Contropartite acquisizioni dirette</title><link rel="stylesheet" th:href="@{/css/app.css}"/></head><body><div class="app-shell"><div th:replace="~{fragments/layout :: appHeader}"></div><main class="app-main"><div class="page"><div th:replace="~{fragments/layout :: flashMessages}"></div><div class="card"><h1 class="page-title">Contropartite acquisizioni dirette</h1><a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}">Torna ai cespiti</a><p>Abilitare soltanto conti coerenti con la natura dell'operazione. La configurazione non genera scritture contabili.</p><form method="post" th:action="@{/v2/accounts/fixed-assets/counterpart-policies}"><input type="hidden" name="scope" th:value="${scope}"/><input type="hidden" name="active" value="true"/><label for="accountId">Conto attivo di dettaglio</label><select id="accountId" name="accountId" required class="form-control"><option value="">Seleziona</option><option th:each="a : ${accounts}" th:value="${a.id()}" th:text="${a.code()+' - '+a.name()}"></option></select><button class="btn btn-primary">Abilita</button></form><table class="table"><thead><tr><th>Conto</th><th>Stato configurazione</th><th>Azione</th></tr></thead><tbody><tr th:each="a : ${configured}"><td th:text="${a.code()+' - '+a.name()}"></td><td th:text="${a.active() ? 'Abilitato (verificare stato del conto)' : 'Disabilitato'}"></td><td><form method="post" th:action="@{/v2/accounts/fixed-assets/counterpart-policies}"><input type="hidden" name="scope" th:value="${scope}"/><input type="hidden" name="accountId" th:value="${a.accountId()}"/><input type="hidden" name="active" th:value="${!a.active()}"/><button class="btn btn-outline-secondary" th:text="${a.active() ? 'Disabilita' : 'Riabilita'}"></button></form></td></tr></tbody></table></div></div></main><div th:replace="~{fragments/layout :: appFooter}"></div></div></body></html>
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Contropartite acquisizioni dirette</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+    <link rel="stylesheet" th:href="@{/css/fixed-assets.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page fa-page">
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Contropartite acquisizioni dirette</h1>
+                        <div class="muted">La configurazione non genera scritture contabili.</div>
+                    </div>
+                    <div class="page-header-right">
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets}">Torna ai cespiti</a>
+                    </div>
+                </div>
+                <section class="fa-section">
+                    <h2>Abilita contropartita</h2>
+                    <p class="muted">Seleziona un conto attivo e movimentabile coerente con la natura dell'operazione.</p>
+                    <form method="post" th:action="@{/v2/accounts/fixed-assets/counterpart-policies}" class="fa-policy-form">
+                        <input type="hidden" name="scope" th:value="${scope}"/>
+                        <input type="hidden" name="active" value="true"/>
+                        <div class="fa-field">
+                            <label for="accountId">Conto contabile</label>
+                            <select id="accountId" name="accountId" required class="form-select">
+                                <option value="">Seleziona conto</option>
+                                <option th:each="a : ${accounts}" th:value="${a.id()}" th:text="${a.code()+' - '+a.name()}"></option>
+                            </select>
+                        </div>
+                        <div class="fa-actions"><button type="submit" class="btn btn-primary" th:disabled="${#lists.isEmpty(accounts)}">Abilita</button></div>
+                    </form>
+                </section>
+                <section class="fa-section">
+                    <h2>Contropartite configurate</h2>
+                    <p th:if="${#lists.isEmpty(configured)}" class="muted mb-0">Nessuna contropartita configurata.</p>
+                    <div th:unless="${#lists.isEmpty(configured)}" class="table-responsive">
+                        <table class="table align-middle">
+                            <thead><tr><th scope="col">Codice</th><th scope="col">Denominazione</th><th scope="col">Stato</th><th scope="col">Azioni</th></tr></thead>
+                            <tbody>
+                            <tr th:each="a : ${configured}">
+                                <td class="text-nowrap" th:text="${a.code()}"></td>
+                                <td th:text="${a.name()}"></td>
+                                <td><span class="fa-status-chip" th:classappend="${a.active() and #lists.contains(available,a) ? 'is-active' : 'is-inactive'}" th:text="${a.active() ? (#lists.contains(available,a) ? 'Abilitato' : 'Abilitato · conto non utilizzabile') : 'Disabilitato'}"></span></td>
+                                <td>
+                                    <form method="post" th:action="@{/v2/accounts/fixed-assets/counterpart-policies}">
+                                        <input type="hidden" name="scope" th:value="${scope}"/>
+                                        <input type="hidden" name="accountId" th:value="${a.accountId()}"/>
+                                        <input type="hidden" name="active" th:value="${!a.active()}"/>
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm" th:text="${a.active() ? 'Disabilita' : 'Riabilita'}"></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+    <div th:replace="~{fragments/layout :: appFooter}"></div>
+</div>
+</body>
+</html>

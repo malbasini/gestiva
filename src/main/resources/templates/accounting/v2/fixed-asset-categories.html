@@ -1,16 +1,18 @@
 <!DOCTYPE html>
-<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<html lang="it" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <title>Categorie cespiti</title>
     <link rel="stylesheet" th:href="@{/css/app.css}"/>
+    <link rel="stylesheet" th:href="@{/css/fixed-assets.css}"/>
 </head>
 <body>
 <div class="app-shell">
     <div th:replace="~{fragments/layout :: appHeader}"></div>
 
     <main class="app-main">
-        <div class="page">
+        <div class="page fa-page">
 
             <div th:replace="~{fragments/layout :: flashMessages}"></div>
 
@@ -24,6 +26,13 @@
                     </div>
 
                     <div class="page-header-right">
+
+                        <a class="btn btn-outline-primary"
+                           sec:authorize="hasRole('ADMIN')"
+                           th:href="@{/v2/accounts/fixed-assets/account-roles}">
+                            Configura conti cespiti
+                        </a>
+
                         <a class="btn btn-outline-primary"
                            th:href="@{/v2/accounts/fixed-assets/master}">
                             Anagrafica cespiti
@@ -40,7 +49,7 @@
                     </div>
                 </div>
 
-                <section class="border rounded p-3 mb-4"
+                <section class="fa-section"
                          th:with="data=${submittedInput != null ? submittedInput : selected}">
 
                     <h2 class="h5"
@@ -236,7 +245,7 @@
                         </div>
 
 
-                        <div class="col-12 d-flex gap-2">
+                        <div class="col-12 fa-actions">
                             <button class="btn btn-primary" type="submit">
                                 Salva categoria
                             </button>
@@ -279,7 +288,7 @@
                                 <td th:text="${category.defaultUsefulLifeMonths()}"></td>
                                 <td>Quote costanti</td>
 
-                                <td th:text="${category.active() ? 'Attiva' : 'Inattiva'}"></td>
+                                <td><span class="fa-status-chip" th:classappend="${category.active() ? 'is-active' : 'is-inactive'}" th:text="${category.active() ? 'Attiva' : 'Inattiva'}"></span></td>
 
                                 <td>
                                     <div class="d-flex flex-wrap gap-2">

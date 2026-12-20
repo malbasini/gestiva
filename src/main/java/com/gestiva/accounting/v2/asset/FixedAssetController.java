@@ -45,6 +45,9 @@ public class FixedAssetController {
                     ? java.util.List.of()
                     : categories.listActive());
 
+        if (invoiceId != null) {
+            model.addAttribute("invoiceEligibility", assets.invoiceEligibility(invoiceId));
+        }
         model.addAttribute("invoiceId", invoiceId);
         model.addAttribute("pageIndex", pageIndex);
         return PAGE;

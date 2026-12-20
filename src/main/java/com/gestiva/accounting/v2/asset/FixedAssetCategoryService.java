@@ -25,6 +25,7 @@ public class FixedAssetCategoryService {
     private final JdbcTemplate jdbc;
     private final TenantContext tenantContext;
     private final CompanyContext companyContext;
+    private final FixedAssetAccountRoleService accountRoles;
 
     private record Scope(long tenant, long company) {}
 
@@ -94,11 +95,13 @@ public class FixedAssetCategoryService {
     public FixedAssetCategoryService(
             JdbcTemplate jdbc,
             TenantContext tenantContext,
-            CompanyContext companyContext) {
+            CompanyContext companyContext,
+            FixedAssetAccountRoleService accountRoles) {
 
         this.jdbc = jdbc;
         this.tenantContext = tenantContext;
         this.companyContext = companyContext;
+        this.accountRoles = accountRoles;
     }
 
     @Transactional(readOnly = true)
@@ -164,27 +167,13 @@ public class FixedAssetCategoryService {
     @Transactional(readOnly = true)
     public List<AccountOption> listAccounts(AccountRole role) {
 
-        if (role == null) {
-            throw new BusinessException(
-                    "Ruolo contabile non valido.");
-        }
-
-        Scope s = scope();
-
-        return jdbc.query("""
-                SELECT id, code, name
-                FROM account
-                WHERE tenant_id=? AND company_id=?
-                  AND account_type=? AND nature=?
-                  AND active=1 AND leaf_account=1
-                ORDER BY code, id
-                """,
-                (rs, row) -> new AccountOption(
-                        rs.getLong("id"),
-                        rs.getString("code"),
-                        rs.getString("name")),
-                s.tenant(), s.company(),
-                role.type, role.nature);
+        return accountRoles.available(role)
+                .stream()
+                .map(account -> new AccountOption(
+                        account.accountId(),
+                        account.code(),
+                        account.name()))
+                .toList();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -360,23 +349,9 @@ public class FixedAssetCategoryService {
 
         for (AccountCheck account : ordered) {
 
-            AccountRole role = account.role();
-
-            var matches = jdbc.queryForList("""
-                    SELECT id FROM account
-                    WHERE tenant_id=? AND company_id=? AND id=?
-                      AND account_type=? AND nature=?
-                      AND active=1 AND leaf_account=1
-                    FOR UPDATE
-                    """,
-                    Long.class,
-                    s.tenant(), s.company(),
-                    account.id(), role.type, role.nature);
-
-            if (matches.size() != 1) {
-                throw new BusinessException(
-                        "Conto non valido per il ruolo " + role.name());
-            }
+            accountRoles.requireAllowedForPosting(
+                    account.role(),
+                    account.id());
         }
     }
 

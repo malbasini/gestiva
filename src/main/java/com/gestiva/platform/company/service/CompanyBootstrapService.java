@@ -3,6 +3,7 @@ package com.gestiva.platform.company.service;
 import com.gestiva.platform.company.entity.Company;
 import com.gestiva.platform.company.repository.CompanyRepository;
 import com.gestiva.accounting.v2.account.service.AccountChartBootstrapService;
+import com.gestiva.accounting.v2.asset.FixedAssetAccountRoleBootstrapService;
 import com.gestiva.platform.company.entity.CompanySettings;
 import com.gestiva.settings.company.repository.CompanySettingsRepository;
 import java.math.BigDecimal;
@@ -22,17 +23,21 @@ public class CompanyBootstrapService {
     private final CompanySettingsRepository companySettingsRepository;
     private final DocumentSequenceRepository documentSequenceRepository;
     private final AccountChartBootstrapService accountChartBootstrapService;
+    private final FixedAssetAccountRoleBootstrapService fixedAssetAccountRoleBootstrapService;
 
     public CompanyBootstrapService(
             CompanyRepository companyRepository,
             CompanySettingsRepository companySettingsRepository,
             DocumentSequenceRepository documentSequenceRepository,
-            AccountChartBootstrapService accountChartBootstrapService) {
+            AccountChartBootstrapService accountChartBootstrapService,
+            FixedAssetAccountRoleBootstrapService fixedAssetAccountRoleBootstrapService) {
 
         this.companyRepository = companyRepository;
         this.companySettingsRepository = companySettingsRepository;
         this.documentSequenceRepository = documentSequenceRepository;
         this.accountChartBootstrapService = accountChartBootstrapService;
+        this.fixedAssetAccountRoleBootstrapService =
+                fixedAssetAccountRoleBootstrapService;
     }
 
     public void initializeCompany(Long tenantId, Long companyId) {
@@ -53,6 +58,9 @@ public class CompanyBootstrapService {
         initializeDefaultSequences(tenantId, companyId);
 
         accountChartBootstrapService.initializeDefaultChartOfAccounts(
+                tenantId, companyId);
+
+        fixedAssetAccountRoleBootstrapService.initializeStandardRoles(
                 tenantId, companyId);
     }
 

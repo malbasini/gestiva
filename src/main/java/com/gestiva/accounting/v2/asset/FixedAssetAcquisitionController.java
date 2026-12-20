@@ -1,5 +1,4 @@
 package com.gestiva.accounting.v2.asset;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.stereotype.Controller;
@@ -21,7 +20,7 @@ public class FixedAssetAcquisitionController {
  @PostMapping public String save(@ModelAttribute("form") Form f,Model model,RedirectAttributes redirect){
   if(!accounts.scope().equals(f.scope())){model.addAttribute("errorMessage","La società è cambiata. Apri una nuova acquisizione.");return render(model,f);}
   try {
-   var result=service.acquire(new FixedAssetAcquisitionService.AcquisitionCommand(f.operationKey(),Long.parseLong(f.categoryId()),f.description(),new BigDecimal(f.acquisitionCost()),LocalDate.parse(f.acquisitionDate()),LocalDate.parse(f.inServiceDate()),f.usefulLifeMonths()==null||f.usefulLifeMonths().isBlank()?null:Integer.valueOf(f.usefulLifeMonths()),Long.parseLong(f.counterpartAccountId()),f.documentReference(),f.reason()));
+   var result=service.acquire(new FixedAssetAcquisitionService.AcquisitionCommand(f.operationKey(),Long.parseLong(f.categoryId()),f.description(),FixedAssetAmountParser.parse(f.acquisitionCost()),LocalDate.parse(f.acquisitionDate()),LocalDate.parse(f.inServiceDate()),f.usefulLifeMonths()==null||f.usefulLifeMonths().isBlank()?null:Integer.valueOf(f.usefulLifeMonths()),Long.parseLong(f.counterpartAccountId()),f.documentReference(),f.reason()));
    redirect.addAttribute("assetId",result.assetId());redirect.addFlashAttribute("successMessage",result.replayed()?"Acquisizione già registrata.":"Cespite acquisito e registrazione contabile creata.");return "redirect:/v2/accounts/fixed-assets";
   }catch(BusinessException e){model.addAttribute("errorMessage",e.getMessage());}catch(IllegalArgumentException|java.time.DateTimeException e){model.addAttribute("errorMessage","Verifica importo, date e campi numerici.");}
   return render(model,f);
