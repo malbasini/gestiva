@@ -45,7 +45,14 @@ public final class NumberInputUtils {
             throw new BusinessException("Formato non valido per " + fieldLabel + ": " + value);
         }
          */
-        return parse(value);
+
+        try {
+
+            return parse(value);
+
+        } catch (NumberFormatException ex) {
+            throw new BusinessException("Formato non valido per " + fieldLabel + ": " + value);
+        }
     }
 
     public static BigDecimal parse(String value) {
