@@ -311,25 +311,17 @@ public class QuoteService {
                 throw new BusinessException("La descrizione della riga " + (i + 1) + " è obbligatoria");
             }
 
-            if (line.getQuantity() == null || line.getQuantity().compareTo(String.valueOf(BigDecimal.ZERO)) <= 0) {
-                throw new BusinessException("La quantità della riga " + (i + 1) + " deve essere maggiore di zero");
+            String row = " della riga " + (i + 1);
+            BigDecimal quantity = NumberInputUtils.parseQuantity(line.getQuantity(), "quantità" + row);
+            if (quantity.signum() <= 0) {
+                throw new BusinessException("La quantità" + row + " deve essere maggiore di zero");
             }
-
-            if (line.getUnitPrice() == null || line.getUnitPrice().compareTo(String.valueOf(BigDecimal.ZERO)) < 0) {
-                throw new BusinessException("Il prezzo unitario della riga " + (i + 1) + " deve essere maggiore di zero");
+            if (line.getUnitPrice() == null || line.getUnitPrice().isBlank()) {
+                throw new BusinessException("Il prezzo unitario" + row + " è obbligatorio");
             }
-
-            if (line.getDiscountPct() != null &&
-                    (line.getDiscountPct().compareTo(String.valueOf(BigDecimal.ZERO)) < 0 ||
-                            line.getDiscountPct().compareTo(String.valueOf(new BigDecimal("100"))) > 0)) {
-                throw new BusinessException("Lo sconto % della riga " + (i + 1) + " deve essere tra 0 e 100");
-            }
-
-            if (line.getTaxPct() != null &&
-                    (NumberInputUtils.parseDecimal(line.getTaxPct(),"tax pct").compareTo(BigDecimal.ZERO) < 0 ||
-                            NumberInputUtils.parseDecimal(line.getTaxPct(),"tax pct").compareTo(new BigDecimal("100")) > 0)) {
-                throw new BusinessException("L'aliquota IVA della riga " + (i + 1) + " deve essere tra 0 e 100");
-            }
+            NumberInputUtils.parseMoney(line.getUnitPrice(), "prezzo unitario" + row);
+            NumberInputUtils.parsePercentage(line.getDiscountPct(), "sconto" + row);
+            NumberInputUtils.parsePercentage(line.getTaxPct(), "IVA" + row);
         }
     }
     private Totals calculateTotals(List<QuoteLineRequest> lines) {

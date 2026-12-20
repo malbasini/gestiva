@@ -96,12 +96,12 @@ public class QuoteManageWebService {
         form.setLines(lines.stream().map(line -> {
             QuoteLineForm lf = new QuoteLineForm();
             lf.setDescription(line.getDescription());
-            lf.setQuantity(PdfFormatUtils.formatDecimal(line.getQuantity(),0));
+            lf.setQuantity(PdfFormatUtils.formatDecimalTrimmed(line.getQuantity(),3));
             lf.setUnitOfMeasure(line.getUnitOfMeasure());
             lf.setUomId(line.getUomId());
             lf.setUnitPrice(PdfFormatUtils.formatMoney(line.getUnitPrice()));
-            lf.setDiscountPct(PdfFormatUtils.formatDecimal(line.getDiscountPct(),0));
-            lf.setTaxPct(PdfFormatUtils.formatDecimal(line.getTaxPct(),0));
+            lf.setDiscountPct(PdfFormatUtils.formatDecimalTrimmed(line.getDiscountPct(),2));
+            lf.setTaxPct(PdfFormatUtils.formatDecimalTrimmed(line.getTaxPct(),2));
             lf.setItemId(line.getItemId());
             return lf;
         }).toList());
@@ -168,12 +168,12 @@ public class QuoteManageWebService {
         return form.getLines().stream().map(line -> {
             QuoteLineRequest req = new QuoteLineRequest();
             req.setDescription(line.getDescription());
-            req.setQuantity(NumberInputUtils.parseDecimal(line.getQuantity(),"quantity"));
+            req.setQuantity(NumberInputUtils.parseQuantity(line.getQuantity(),"quantity"));
             req.setUnitOfMeasure(line.getUnitOfMeasure());
             req.setUomId(line.getUomId());
-            req.setUnitPrice(NumberInputUtils.parseDecimal(line.getUnitPrice(),"unitPrice"));
-            req.setDiscountPct(defaultZero(NumberInputUtils.parseDecimal(line.getDiscountPct(),"discountPct")));
-            req.setTaxPct(defaultZero(NumberInputUtils.parseDecimal(line.getTaxPct(),"taxPct")));
+            req.setUnitPrice(NumberInputUtils.parseMoney(line.getUnitPrice(),"unitPrice"));
+            req.setDiscountPct(defaultZero(NumberInputUtils.parsePercentage(line.getDiscountPct(),"discountPct")));
+            req.setTaxPct(defaultZero(NumberInputUtils.parsePercentage(line.getTaxPct(),"taxPct")));
             req.setItemId(line.getItemId());
             return req;
         }).toList();
@@ -231,10 +231,10 @@ public class QuoteManageWebService {
                     continue;
                 }
 
-                BigDecimal quantity = defaultZero(NumberInputUtils.parseDecimal(line.getQuantity(),"quantity"));
-                BigDecimal unitPrice = defaultZero(NumberInputUtils.parseDecimal(line.getUnitPrice(),"unitPrice"));
-                BigDecimal discountPct = defaultZero(NumberInputUtils.parseDecimal(line.getDiscountPct(),"discount"));
-                BigDecimal taxPct = defaultZero(NumberInputUtils.parseDecimal(line.getTaxPct(),"tax pct"));
+                BigDecimal quantity = defaultZero(NumberInputUtils.parseQuantity(line.getQuantity(),"quantity"));
+                BigDecimal unitPrice = defaultZero(NumberInputUtils.parseMoney(line.getUnitPrice(),"unitPrice"));
+                BigDecimal discountPct = defaultZero(NumberInputUtils.parsePercentage(line.getDiscountPct(),"discount"));
+                BigDecimal taxPct = defaultZero(NumberInputUtils.parsePercentage(line.getTaxPct(),"tax pct"));
 
                 BigDecimal gross = quantity.multiply(unitPrice);
 

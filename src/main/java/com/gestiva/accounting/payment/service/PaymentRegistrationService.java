@@ -56,7 +56,7 @@ public class PaymentRegistrationService {
             throw new BusinessException("La scadenza è annullata e non può essere movimentata.");
         }
 
-        BigDecimal amount = NumberInputUtils.parseDecimal(form.getAmount(), "l'importo")
+        BigDecimal amount = NumberInputUtils.parseMoney(form.getAmount(), "l'importo")
                 .setScale(2, RoundingMode.HALF_UP);
 
         if (amount.signum() <= 0) {

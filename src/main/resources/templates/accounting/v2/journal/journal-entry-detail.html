@@ -42,11 +42,19 @@
           </div>
           <div class="info-box">
             <div class="label">Causale</div>
-            <div class="value" th:text="${entry.causalCode}">MANUAL_JOURNAL</div>
+            <div class="value" style="overflow-wrap:anywhere" th:switch="${entry.causalCode}" th:title="${entry.causalCode}">
+                  <span th:case="'FIXED_ASSET_DIRECT'">Acquisizione diretta cespite</span>
+                  <span th:case="'FIXED_ASSET_CAPITALIZATION'">Capitalizzazione cespite</span>
+                  <span th:case="'FIXED_ASSET_DEPRECIATION'">Ammortamento cespite</span>
+                  <span th:case="'FIXED_ASSET_DEPRECIATION_REVERSAL'">Storno ammortamento cespite</span>
+                  <span th:case="'FIXED_ASSET_DISPOSAL'">Dismissione cespite</span>
+                  <span th:case="'FIXED_ASSET_DISPOSAL_REVERSAL'">Storno dismissione cespite</span>
+                  <span th:case="*" th:text="${entry.causalCode}">-</span>
+            </div>
           </div>
           <div class="info-box">
             <div class="label">Stato</div>
-            <div class="value" th:text="${entry.posted} ? 'POSTED' : 'DRAFT'">POSTED</div>
+            <div class="value" th:text="${entry.posted} ? 'Registrata' : 'Bozza'">Registrata</div>
           </div>
         </div>
 

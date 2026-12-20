@@ -50,10 +50,12 @@
                             Fattura <a th:href="@{/supplier-invoices/{id}(id=${invoiceId})}" th:text="${invoiceEligibility.invoiceNumber()}"></a>
                             · <span th:text="${invoiceEligibility.currency()}"></span>
                         </p>
-                        <p th:if="${#lists.isEmpty(result.invoiceLines())}" class="alert alert-info">
+                        <p th:if="${#lists.isEmpty(result.invoiceLines()) and invoiceEligibility.lineCount() > 0}" class="alert alert-info">
                             Nessuna riga capitalizzabile con le regole attuali.
                             Consulta le motivazioni riportate sotto.
                         </p>
+                        <p th:if="${invoicePreviewError != null}" class="alert alert-danger" role="alert"
+                           th:text="${invoicePreviewError}"></p>
                         <p th:if="${invoiceEligibility.lineCount() == 0}" class="muted">La fattura non contiene righe.</p>
                         <div th:unless="${#lists.isEmpty(invoiceEligibility.excluded())}" class="table-responsive mb-3">
                             <table class="table align-middle">
@@ -72,7 +74,7 @@
                                 </tbody>
                             </table>
                         </div>
-                        <p class="fa-help">Il flusso attuale capitalizza articoli di servizio (SERVICE), senza intervenire sulle giacenze di magazzino. Prima della registrazione vengono verificati anche categoria, piano e scrittura contabile.</p>
+                        <p class="fa-help">Puoi capitalizzare le righe relative ad articoli di servizio, senza movimentare le giacenze. La registrazione verifica categoria, piano di ammortamento e scrittura originale della fattura.</p>
                     </div>
                     <div th:each="line : ${result.invoiceLines()}" class="fa-section">
                         <h3 class="h6">
@@ -83,11 +85,15 @@
                         <p class="mb-2">
                             Imponibile <strong th:text="${#numbers.formatDecimal(line.cost(), 1, 'POINT', 2, 'COMMA') + ' €'}"></strong>
                         </p>
-                        <a th:if="${line.assetId() != null}" class="btn btn-outline-primary btn-sm"
-                           th:href="@{/v2/accounts/fixed-assets(assetId=${line.assetId()})}">Vai al cespite</a>
+                        <div th:if="${line.assetId() != null}" class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="fa-status-chip is-active">Già capitalizzata</span>
+                            <a class="btn btn-outline-primary btn-sm"
+                               th:href="@{/v2/accounts/fixed-assets(assetId=${line.assetId()})}">Vai al cespite</a>
+                        </div>
                         <form th:if="${line.assetId() == null and !#lists.isEmpty(activeCategories)}"
                               th:action="@{/v2/accounts/fixed-assets/capitalize}"
-                              method="post" class="row g-2 align-items-end">
+                              method="post" class="row g-2 align-items-end fa-invoice-capitalize"
+                              th:attr="data-cost=${line.cost().toPlainString()},data-source=${invoiceSourceLabel}">
                             <input type="hidden" name="invoiceId" th:value="${line.invoiceId()}"/>
                             <input type="hidden" name="lineId" th:value="${line.id()}"/>
                             <div class="col-md-4">
@@ -118,7 +124,8 @@
 
                                     <option th:each="category : ${activeCategories}"
                                             th:value="${category.id()}"
-                                            th:text="${category.code() + ' - ' + category.name() + ' (' + category.defaultUsefulLifeMonths() + ' mesi)'}">
+                                            th:text="${category.code() + ' - ' + category.name() + ' (' + category.defaultUsefulLifeMonths() + ' mesi)'}"
+                                            th:attr="data-life=${category.defaultUsefulLifeMonths()},data-debit=${invoiceDebitLabels[category.id()]}">
                                     </option>
                                 </select>
                             </div>
@@ -136,13 +143,33 @@
                                        placeholder="Da categoria"
                                        th:id="${'asset-life-' + line.id()}"/>
 
-                                <div class="muted">
-                                    Lascia vuoto per utilizzare
-                                    la durata della categoria.
+                                <div class="fa-help" data-life-help aria-live="polite">
+                                    Lascia vuoto per utilizzare la durata della categoria.
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="fa-preview" aria-live="polite">
+                                    <h3 class="h6">Anteprima contabile</h3>
+                                    <p class="fa-help">Riclassificazione dell'imponibile già registrato; nessuna nuova registrazione IVA.</p>
+                                    <div class="table-responsive">
+                                        <table class="table align-middle">
+                                            <thead><tr><th scope="col">Conto</th><th scope="col" class="fa-money">Dare (€)</th><th scope="col" class="fa-money">Avere (€)</th></tr></thead>
+                                            <tbody>
+                                            <tr><td data-debit-label>—</td><td class="fa-money" data-debit-amount>—</td><td class="fa-money">—</td></tr>
+                                            <tr><td data-credit-label>—</td><td class="fa-money">—</td><td class="fa-money" data-credit-amount>—</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="fa-quota">
+                                        <div><span>Prima quota mensile indicativa</span><div class="fa-help" data-plan-help>Seleziona una categoria.</div></div>
+                                        <strong data-monthly>—</strong>
+                                    </div>
+                                    <p data-preview-error class="text-danger mb-0" role="alert"></p>
+                                    <p class="fa-help mb-0">L'anteprima non registra movimenti. La configurazione è verificata nuovamente alla conferma.</p>
                                 </div>
                             </div>
                             <div class="col-auto">
-                                <button class="btn btn-primary" type="submit">Capitalizza</button>
+                                <button class="btn btn-primary" type="submit" disabled><i class="bi bi-check-circle"></i> Capitalizza</button>
                             </div>
                         </form>
                     </div>
@@ -354,5 +381,6 @@
     </main>
     <div th:replace="~{fragments/layout :: appFooter}"></div>
 </div>
+<script th:src="@{/js/fixed-asset-invoice-preview.js}"></script>
 </body>
 </html>

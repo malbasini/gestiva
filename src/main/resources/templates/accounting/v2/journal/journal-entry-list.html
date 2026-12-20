@@ -247,6 +247,12 @@
                   <span th:case="'SUPPLIER_PAYMENT'">Pagamento fornitore</span>
                   <span th:case="'SALES_INVOICE'">Fattura cliente</span>
                   <span th:case="'PURCHASE_INVOICE'">Fattura fornitore</span>
+                  <span th:case="'FIXED_ASSET_DIRECT'">Acquisizione diretta cespite</span>
+                  <span th:case="'FIXED_ASSET_CAPITALIZATION'">Capitalizzazione cespite</span>
+                  <span th:case="'FIXED_ASSET_DEPRECIATION'">Ammortamento cespite</span>
+                  <span th:case="'FIXED_ASSET_DEPRECIATION_REVERSAL'">Storno ammortamento cespite</span>
+                  <span th:case="'FIXED_ASSET_DISPOSAL'">Dismissione cespite</span>
+                  <span th:case="'FIXED_ASSET_DISPOSAL_REVERSAL'">Storno dismissione cespite</span>
                   <span th:case="*" th:text="${entry.causalCode}">-</span>
                 </span>
             </td>

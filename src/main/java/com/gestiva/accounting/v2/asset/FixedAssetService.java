@@ -210,7 +210,9 @@ public class FixedAssetService {
                         String itemType = rs.getString("item_type");
                         reasons.add(itemType == null
                                 ? "Articolo non disponibile."
-                                : "Tipo articolo " + itemType + ": il flusso richiede SERVICE.");
+                                : "PRODUCT".equals(itemType)
+                                    ? "Articolo di magazzino: la capitalizzazione da fattura non gestisce ancora lo scarico delle giacenze."
+                                    : "Tipologia articolo non supportata: il flusso attuale richiede un articolo di servizio.");
                     }
                     if (rs.getBoolean("registered_credit_note")) {
                         reasons.add("Riga collegata a una nota di credito fornitore registrata.");
@@ -221,6 +223,20 @@ public class FixedAssetService {
         var invoice = header.getFirst();
         return new InvoiceEligibility(invoice.invoiceNumber(), invoice.currency(), diagnostics.size(),
                 diagnostics.stream().filter(line -> !line.reasons().isEmpty()).toList());
+    }
+
+    // UI preview only. Uses the same source-account resolver as capitalize(),
+    // without locks, journal posting, or writes.
+    @Transactional(readOnly = true)
+    public String invoicePurchaseAccountLabel(long invoiceId) {
+        Scope s = scope();
+        long accountId = purchaseAccount(s, invoiceId);
+        return jdbc.query("""
+                SELECT code, name FROM account
+                WHERE tenant_id=? AND company_id=? AND id=?
+                """, (rs, row) -> rs.getString("code") + " - " + rs.getString("name"),
+                s.tenant(), s.company(), accountId).stream().findFirst()
+                .orElseThrow(() -> new BusinessException("Conto di costo della fattura non disponibile."));
     }
 
     @Transactional(readOnly = true)

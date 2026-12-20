@@ -74,9 +74,9 @@ public class SalesOrderManageWebService {
         form.setLines(lines.stream().map(line -> {
             SalesOrderLineForm lf = new SalesOrderLineForm();
             lf.setDescription(line.getDescription());
-            lf.setQuantity(PdfFormatUtils.formatDecimal(line.getQuantity(),0));
+            lf.setQuantity(PdfFormatUtils.formatDecimalTrimmed(line.getQuantity(),3));
             lf.setUnitPrice(PdfFormatUtils.formatMoney(line.getUnitPrice()));
-            lf.setDiscountPct(PdfFormatUtils.formatDecimal(line.getDiscountPct(),0));
+            lf.setDiscountPct(PdfFormatUtils.formatDecimalTrimmed(line.getDiscountPct(),2));
             lf.setTaxPct(defaultZero(line.getTaxPct()));
             return lf;
         }).toList());
@@ -123,13 +123,13 @@ public class SalesOrderManageWebService {
             line.setSalesOrderId(orderId);
             line.setLineNo(lineNo++);
             line.setDescription(lineForm.getDescription());
-            line.setQuantity(NumberInputUtils.parseDecimal(lineForm.getQuantity(),"quantity"));
-            line.setUnitPrice(NumberInputUtils.parseDecimal(lineForm.getUnitPrice(),"unitPrice"));
-            line.setDiscountPct(NumberInputUtils.parseDecimal(lineForm.getDiscountPct(),"discountPct"));
+            line.setQuantity(NumberInputUtils.parseQuantity(lineForm.getQuantity(),"quantity"));
+            line.setUnitPrice(NumberInputUtils.parseMoney(lineForm.getUnitPrice(),"unitPrice"));
+            line.setDiscountPct(NumberInputUtils.parsePercentage(lineForm.getDiscountPct(),"discountPct"));
             line.setTaxPct(defaultZero(lineForm.getTaxPct()));
 
-            BigDecimal gross = defaultZero(NumberInputUtils.parseDecimal(lineForm.getQuantity(),"quantity").multiply(defaultZero(NumberInputUtils.parseDecimal(lineForm.getUnitPrice(),"unit price"))));
-            BigDecimal discountAmount = gross.multiply(defaultZero(NumberInputUtils.parseDecimal(lineForm.getDiscountPct(),"discountPct")))
+            BigDecimal gross = defaultZero(NumberInputUtils.parseQuantity(lineForm.getQuantity(),"quantity").multiply(defaultZero(NumberInputUtils.parseMoney(lineForm.getUnitPrice(),"unit price"))));
+            BigDecimal discountAmount = gross.multiply(defaultZero(NumberInputUtils.parsePercentage(lineForm.getDiscountPct(),"discountPct")))
                     .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
             BigDecimal taxable = gross.subtract(discountAmount);
             BigDecimal taxAmount = taxable.multiply(defaultZero(lineForm.getTaxPct()))
@@ -182,9 +182,9 @@ public class SalesOrderManageWebService {
                     continue;
                 }
 
-                BigDecimal quantity = defaultZero(NumberInputUtils.parseDecimal(line.getQuantity(),"quantity"));
-                BigDecimal unitPrice = defaultZero(NumberInputUtils.parseDecimal(line.getUnitPrice(),"unit price"));
-                BigDecimal discountPct = defaultZero(NumberInputUtils.parseDecimal(line.getDiscountPct(),"discountPct"));
+                BigDecimal quantity = defaultZero(NumberInputUtils.parseQuantity(line.getQuantity(),"quantity"));
+                BigDecimal unitPrice = defaultZero(NumberInputUtils.parseMoney(line.getUnitPrice(),"unit price"));
+                BigDecimal discountPct = defaultZero(NumberInputUtils.parsePercentage(line.getDiscountPct(),"discountPct"));
                 BigDecimal taxPct = defaultZero(line.getTaxPct());
 
                 BigDecimal gross = quantity.multiply(unitPrice);

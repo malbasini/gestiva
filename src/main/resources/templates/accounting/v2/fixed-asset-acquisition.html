@@ -151,6 +151,9 @@
         for (const option of p.options) option.disabled = option.value !== '' && excluded.includes(option.value);
         if (p.selectedOptions[0]?.disabled) p.value = '';
         l.placeholder = data.life || 'Da categoria';
+        el('lifeHelp').textContent = data.life && !l.value
+            ? 'Durata ereditata dalla categoria: ' + data.life + ' mesi.'
+            : l.value ? 'Durata personalizzata.' : 'Lascia vuoto per usare la durata della categoria.';
         inServiceDate.min = acqDate.value || '1000-01-01';
 
         const cents = parseCents(cost.value);

@@ -284,8 +284,13 @@
 
       const text = String(value).trim();
 
-      if (!/^[0-9]+(?:\.[0-9]{1,2})?$/.test(text)) {
-        return text;
+      if (!/^[0-9]+(?:\.[0-9]+)?$/.test(text)) {
+        return 'Formato non valido';
+      }
+      const decimal = (text.split('.')[1] || '').replace(/0+$/, '');
+      if (decimal.length > 2) {
+        // Non rappresentabile senza arrotondamento: richiede correzione esplicita.
+        return 'Formato non valido';
       }
 
       const parts = text.split('.');
@@ -293,8 +298,7 @@
         .replace(/^0+(?=\d)/, '')
         .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-      const fraction = (parts[1] || '')
-        .padEnd(2, '0');
+      const fraction = decimal.padEnd(2, '0');
 
       return whole + ',' + fraction;
     }
@@ -315,7 +319,7 @@
       }
 
       if (taxPctInput) {
-        taxPctInput.value = item.defaultTaxPct != null ? item.defaultTaxPct : 0;
+        taxPctInput.value = formatUnitPriceItalian(item.defaultTaxPct != null ? item.defaultTaxPct : 0);
       }
     }
 

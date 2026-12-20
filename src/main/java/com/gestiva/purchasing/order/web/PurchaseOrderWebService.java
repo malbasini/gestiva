@@ -414,15 +414,15 @@ public class PurchaseOrderWebService {
                 line.getQuantity()
             );
 
-            BigDecimal unitPrice = NumberInputUtils.parseDecimal(
+            BigDecimal unitPrice = NumberInputUtils.parseMoney(
                 line.getUnitPrice(), "prezzo unitario"
             );
 
-            BigDecimal discountPct = NumberInputUtils.parseDecimal(
+            BigDecimal discountPct = NumberInputUtils.parsePercentage(
                 line.getDiscountPct(), "sconto"
             );
 
-            BigDecimal taxPct = NumberInputUtils.parseDecimal(
+            BigDecimal taxPct = NumberInputUtils.parsePercentage(
                 line.getTaxPct(), "IVA"
             );
 
@@ -739,19 +739,19 @@ public class PurchaseOrderWebService {
                             parseOrderQuantity(submitted.getQuantity())
                     ) == 0
                     && original.getUnitPrice().compareTo(
-                            NumberInputUtils.parseDecimal(
+                            NumberInputUtils.parseMoney(
                                     submitted.getUnitPrice(),
                                     "prezzo unitario"
                             )
                     ) == 0
                     && original.getDiscountPct().compareTo(
-                            NumberInputUtils.parseDecimal(
+                            NumberInputUtils.parsePercentage(
                                     submitted.getDiscountPct(),
                                     "sconto"
                             )
                     ) == 0
                     && original.getTaxPct().compareTo(
-                            NumberInputUtils.parseDecimal(
+                            NumberInputUtils.parsePercentage(
                                     submitted.getTaxPct(),
                                     "IVA"
                             )
@@ -1275,7 +1275,7 @@ public class PurchaseOrderWebService {
             line.setQuantity(parseOrderQuantity(lineForm.getQuantity()));
             line.setUnitPrice(
                     scale(
-                            NumberInputUtils.parseDecimal(
+                            NumberInputUtils.parseMoney(
                                     lineForm.getUnitPrice(),
                                     "unit price"
                             ),
@@ -1284,7 +1284,7 @@ public class PurchaseOrderWebService {
             );
             line.setDiscountPct(
                     scale(
-                            NumberInputUtils.parseDecimal(
+                            NumberInputUtils.parsePercentage(
                                     lineForm.getDiscountPct(),
                                     "discount"
                             ),
@@ -1293,7 +1293,7 @@ public class PurchaseOrderWebService {
             );
             line.setTaxPct(
                     scale(
-                            NumberInputUtils.parseDecimal(
+                            NumberInputUtils.parsePercentage(
                                     lineForm.getTaxPct(),
                                     "tax pct"
                             ),
@@ -1332,9 +1332,9 @@ public class PurchaseOrderWebService {
     private LineTotals calculateLineTotals(PurchaseOrderLineForm line) {
 
         BigDecimal qty = parseOrderQuantity(line.getQuantity());
-        BigDecimal unitPrice = scale(NumberInputUtils.parseDecimal(line.getUnitPrice(), "unit price"),2);
-        BigDecimal discountPct = scale(NumberInputUtils.parseDecimal(line.getDiscountPct(),"discount"), 2);
-        BigDecimal taxPct = scale(NumberInputUtils.parseDecimal(line.getTaxPct(),"tax pct" ),2);
+        BigDecimal unitPrice = scale(NumberInputUtils.parseMoney(line.getUnitPrice(), "unit price"),2);
+        BigDecimal discountPct = scale(NumberInputUtils.parsePercentage(line.getDiscountPct(),"discount"), 2);
+        BigDecimal taxPct = scale(NumberInputUtils.parsePercentage(line.getTaxPct(),"tax pct" ),2);
         BigDecimal gross = qty.multiply(unitPrice);
         BigDecimal discountAmount = gross.multiply(discountPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         BigDecimal subtotal = gross.subtract(discountAmount).setScale(2, RoundingMode.HALF_UP);

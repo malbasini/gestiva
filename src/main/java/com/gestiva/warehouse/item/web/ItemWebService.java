@@ -120,7 +120,7 @@ public class ItemWebService {
                         ? ""
                         : PdfFormatUtils.formatDecimal(item.getPurchasePrice(), 2)
         );
-        form.setDefaultTaxPct(PdfFormatUtils.formatDecimal(item.getDefaultTaxPct(),0));
+        form.setDefaultTaxPct(PdfFormatUtils.formatDecimalTrimmed(item.getDefaultTaxPct(),2));
         return form;
     }
 
@@ -355,7 +355,7 @@ public class ItemWebService {
         item.setActive(form.isActive());
 
         item.setBasePrice(
-                NumberInputUtils.parseDecimal(
+                NumberInputUtils.parseMoney(
                         form.getBasePrice(),
                         "base price"
                 )
@@ -366,7 +366,7 @@ public class ItemWebService {
         if (purchasePriceInput == null || purchasePriceInput.trim().isEmpty()) {
             item.setPurchasePrice(null);
         } else {
-            BigDecimal purchasePrice = NumberInputUtils.parseDecimal(
+            BigDecimal purchasePrice = NumberInputUtils.parseMoney(
                     purchasePriceInput,
                     "Prezzo di acquisto"
             );
@@ -385,7 +385,7 @@ public class ItemWebService {
         }
 
         item.setDefaultTaxPct(
-                NumberInputUtils.parseDecimal(
+                NumberInputUtils.parsePercentage(
                         form.getDefaultTaxPct(),
                         "Tax Pct"
                 )
@@ -428,7 +428,7 @@ public class ItemWebService {
                         ? PdfFormatUtils.formatDecimal(item.getPurchasePrice(), 2) + " €"
                         : "Non impostato"
         );
-        v.setFormattedDefaultTaxPct(item.getDefaultTaxPct() != null ? PdfFormatUtils.formatDecimal(item.getDefaultTaxPct(),0) + "%" : "-");
+        v.setFormattedDefaultTaxPct(item.getDefaultTaxPct() != null ? PdfFormatUtils.formatDecimalTrimmed(item.getDefaultTaxPct(),2) + "%" : "-");
         if (item.isTrackStock()) {
             var currentStock = inventoryLedgerWebService.calculateCurrentStock(item.getTenantId(), item.getId());
             v.setFormattedStockBalance(

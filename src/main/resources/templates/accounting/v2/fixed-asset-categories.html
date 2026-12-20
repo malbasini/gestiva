@@ -56,7 +56,7 @@
                         th:text="${selected == null ? 'Nuova categoria' : 'Modifica categoria'}">
                     </h2>
 
-                    <form th:action="@{/v2/accounts/fixed-assets/categories/save}"
+                    <form id="fa-category-form" th:action="@{/v2/accounts/fixed-assets/categories/save}"
                           method="post" class="row g-3">
 
                         <input th:if="${selected != null}"
@@ -119,8 +119,9 @@
                         <div class="col-12">
                             <h3 class="h6">Configurazione contabile</h3>
                             <p class="muted">
-                                Selezionare cinque conti distinti,
-                                attivi e movimentabili della società.
+                                Selezionare cinque conti distinti, attivi, movimentabili e autorizzati per il ruolo.
+                            </p>
+                            <p id="fa-category-error" class="text-danger mb-0" role="alert">
                             </p>
                         </div>
 
@@ -332,5 +333,25 @@
 
     <div th:replace="~{fragments/layout :: appFooter}"></div>
 </div>
+<script>
+(() => {
+    const form = document.getElementById('fa-category-form');
+    if (!form) return;
+    const accounts = ['assetAccountId','fundAccountId','expenseAccountId','gainAccountId','lossAccountId']
+        .map(id => document.getElementById(id));
+    const message = document.getElementById('fa-category-error');
+    function validateAccounts() {
+        const used = accounts.map(a => a.value).filter(Boolean);
+        const duplicate = new Set(used).size !== used.length;
+        message.textContent = duplicate ? 'I cinque conti devono essere distinti. Seleziona un conto diverso per ogni ruolo.' : '';
+        return !duplicate;
+    }
+    form.addEventListener('change', validateAccounts);
+    form.addEventListener('submit', event => {
+        if (!validateAccounts()) event.preventDefault();
+    });
+    validateAccounts();
+})();
+</script>
 </body>
 </html>
