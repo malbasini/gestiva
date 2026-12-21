@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<html lang="it" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <title>Piano dei conti</title>
     <link rel="stylesheet" th:href="@{/css/app.css}"/>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"/>
@@ -21,10 +22,14 @@
                 <div class="page-header">
                     <div class="page-header-left">
                         <h1 class="page-title">Piano dei conti</h1>
-                        <div class="muted">Base contabile V2 per scritture in partita doppia</div>
+                        <div class="muted">Conti contabili della società corrente</div>
+                    </div>
+                    <div class="page-header-right" sec:authorize="hasRole('ADMIN')">
+                        <a class="btn btn-primary" th:href="@{/v2/accounts/new}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuovo conto</a>
                     </div>
                 </div>
 
+                <div class="table-responsive">
                 <table class="table">
                     <thead>
                     <tr>
@@ -34,19 +39,19 @@
                         <th>Natura</th>
                         <th>Livello</th>
                         <th>Padre</th>
-                        <th>Flags</th>
+                        <th>Stato</th>
                         <th>Azioni</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:if="${#lists.isEmpty(accounts)}">
-                        <td colspan="7" class="muted">Nessun conto trovato.</td>
+                        <td colspan="8" class="muted">Nessun conto trovato.</td>
                     </tr>
                     <tr th:each="account : ${accounts}">
                         <td th:text="${account.code}">1000</td>
                         <td th:text="${account.indentedName}">Attività</td>
-                        <td th:text="${account.accountType}">ASSET</td>
-                        <td th:text="${account.nature}">DEBIT</td>
+                        <td th:text="${account.accountType == 'ASSET' ? 'Attività' : (account.accountType == 'LIABILITY' ? 'Passività' : (account.accountType == 'EQUITY' ? 'Patrimonio netto' : (account.accountType == 'REVENUE' ? 'Ricavi' : (account.accountType == 'COST' ? 'Costi' : account.accountType))))}">ASSET</td>
+                        <td th:text="${account.nature == 'DEBIT' ? 'Dare' : (account.nature == 'CREDIT' ? 'Avere' : account.nature)}">DEBIT</td>
                         <td th:text="${account.levelNo}">1</td>
                         <td>
                             <span th:if="${account.parentCode != null}"
@@ -54,13 +59,13 @@
                             <span th:if="${account.parentCode == null}" class="muted">-</span>
                         </td>
                         <td>
-                            <span class="g-badge g-badge-confirmed" th:if="${account.leafAccount}">LEAF</span>
-                            <span class="g-badge g-badge-draft" th:if="${!account.leafAccount}">GROUP</span>
+                            <span class="g-badge g-badge-confirmed" th:if="${account.leafAccount}">Movimentabile</span>
+                            <span class="g-badge g-badge-draft" th:if="${!account.leafAccount}">Raggruppamento</span>
 
-                            <span class="g-badge g-badge-active" th:if="${account.active}">ACTIVE</span>
-                            <span class="g-badge g-badge-cancelled" th:if="${!account.active}">INACTIVE</span>
+                            <span class="g-badge g-badge-active" th:if="${account.active}">Attivo</span>
+                            <span class="g-badge g-badge-cancelled" th:if="${!account.active}">Inattivo</span>
 
-                            <span class="g-badge g-badge-overdue" th:if="${account.systemAccount}">SYSTEM</span>
+                            <span class="g-badge g-badge-overdue" th:if="${account.systemAccount}">Sistema</span>
                         </td>
                         <td class="link-actions">
                             <a th:href="@{/v2/accounts/{id}(id=${account.id})}">
@@ -71,6 +76,7 @@
                     </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </main>
