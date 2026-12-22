@@ -20,7 +20,7 @@
                         <div class="muted">Piano dei conti della società corrente</div>
                     </div>
                     <div class="page-header-right">
-                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts}">Torna al piano dei conti</a>
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts}"><i class="bi bi-arrow-left"></i> Torna al piano dei conti</a>
                     </div>
                 </div>
                 <form th:action="@{/v2/accounts/new}" method="post" class="form-grid">
@@ -76,7 +76,7 @@
                         <p class="muted">Il nuovo conto sarà attivo. L'eventuale autorizzazione per i ruoli cespiti si configura separatamente.</p>
                         <div>
                             <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Crea conto</button>
-                            <a class="btn btn-outline-secondary" th:href="@{/v2/accounts}">Annulla</a>
+                            <a class="btn btn-outline-secondary" th:href="@{/v2/accounts}"><i class="bi bi-x-circle"></i> Annulla</a>
                         </div>
                     </div>
                 </form>

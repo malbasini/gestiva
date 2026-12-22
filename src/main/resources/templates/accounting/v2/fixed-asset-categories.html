@@ -311,8 +311,10 @@
                                                    th:value="${!category.active()}"/>
 
                                             <button type="submit"
-                                                    class="btn btn-outline-secondary btn-sm"
-                                                    th:text="${category.active() ? 'Disattiva' : 'Attiva'}">
+                                                    class="btn btn-outline-secondary btn-sm">
+                                                <i class="bi"
+                                                   th:classappend="${category.active() ? 'bi-x-circle' : 'bi-check-circle'}"></i>
+                                                <span th:text="${category.active() ? 'Disattiva' : 'Attiva'}"></span>
                                             </button>
                                         </form>
                                     </div>
