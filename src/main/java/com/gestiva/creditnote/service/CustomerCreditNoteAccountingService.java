@@ -127,6 +127,8 @@ public class CustomerCreditNoteAccountingService {
                 .orElseThrow(() -> new BusinessException(
                         "Fattura cliente originale non trovata."));
 
+        CustomerCreditNoteOriginGuard.requireOrdinary(invoice);
+
         if (!"ISSUED".equals(invoice.getStatus())
                 || !Objects.equals(
                 invoice.getCustomerId(),

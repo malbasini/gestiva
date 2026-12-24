@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Cessione cespite</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}"/>
+    <link rel="stylesheet" th:href="@{/css/fixed-assets.css}"/>
+</head>
+<body>
+<div class="app-shell">
+    <div th:replace="~{fragments/layout :: appHeader}"></div>
+    <main class="app-main">
+        <div class="page fa-page" th:with="asset=${salePage.asset()}">
+            <div th:replace="~{fragments/layout :: flashMessages}"></div>
+            <div class="card">
+                <div class="page-header">
+                    <div class="page-header-left">
+                        <h1 class="page-title">Cessione cespite</h1>
+                        <p class="muted" th:text="${asset.description()}"></p>
+                    </div>
+                    <div class="page-header-right">
+                        <a class="btn btn-outline-secondary" th:href="@{/v2/accounts/fixed-assets(assetId=${asset.id()})}">
+                            <i class="bi bi-arrow-left"></i> Torna al cespite
+                        </a>
+                    </div>
+                </div>
+                <section class="fa-section">
+                    <dl class="row">
+                        <dt class="col-sm-5">Costo storico</dt>
+                        <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.cost(),1,'POINT',2,'COMMA')+' €'}"></dd>
+                        <dt class="col-sm-5">Fondo ammortamento attuale</dt>
+                        <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.fundBalance(),1,'POINT',2,'COMMA')+' €'}"></dd>
+                        <dt class="col-sm-5">Valore contabile residuo attuale</dt>
+                        <dd class="col-sm-7" th:text="${#numbers.formatDecimal(asset.carryingAmount(),1,'POINT',2,'COMMA')+' €'}"></dd>
+                    </dl>
+                    <p class="muted">Prima della cessione devono essere registrate tutte le quote maturate alla data scelta.</p>
+                </section>
+                <section class="fa-section" th:if="${salePage.canSell()}">
+                    <h2 class="h5">Nuova cessione</h2>
+                    <form method="post" th:action="@{/v2/accounts/fixed-assets/sales/{id}(id=${asset.id()})}">
+                        <input type="hidden" name="scope" th:value="${form.scope()}"/>
+                        <input type="hidden" name="operationKey" th:value="${form.operationKey()}"/>
+                        <div class="fa-form-grid">
+                            <div class="fa-field">
+                                <label for="customerId" class="form-label">Cliente</label>
+                                <select id="customerId" class="form-select" name="customerId" required>
+                                    <option value="">Seleziona cliente</option>
+                                    <option th:each="c : ${salePage.customers()}" th:value="${c.id()}" th:text="${c.name()}"
+                                            th:selected="${form.customerId() == #strings.toString(c.id())}"></option>
+                                </select>
+                            </div>
+                            <div class="fa-field">
+                                <label for="saleDate" class="form-label">Data cessione</label>
+                                <input id="saleDate" class="form-control" name="saleDate" type="date" required
+                                       th:min="${asset.inServiceDate()}" max="9999-12-31" th:value="${form.saleDate()}"/>
+                            </div>
+                            <div class="fa-field">
+                                <label for="proceedsNet" class="form-label">Corrispettivo imponibile (€)</label>
+                                <input id="proceedsNet" class="form-control" name="proceedsNet" type="text" inputmode="decimal"
+                                       maxlength="32" placeholder="6.000,00" required th:value="${form.proceedsNet()}"/>
+                            </div>
+                            <div class="fa-field">
+                                <label for="taxPct" class="form-label">Aliquota IVA (%)</label>
+                                <input id="taxPct" class="form-control" name="taxPct" type="text" inputmode="decimal"
+                                       maxlength="32" required th:value="${form.taxPct()}"/>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="reason" class="form-label">Motivazione</label>
+                            <textarea id="reason" class="form-control" name="reason" maxlength="500" required th:text="${form.reason()}"></textarea>
+                        </div>
+                        <p class="muted">La conferma emette la fattura cliente, apre la scadenza e chiude il piano del cespite. Non movimenta il magazzino.</p>
+                        <div class="form-check mb-3">
+                            <input id="confirmSale" class="form-check-input" type="checkbox" name="confirm" value="true" required/>
+                            <label for="confirmSale" class="form-check-label">Confermo i dati e la registrazione contabile.</label>
+                        </div>
+                        <button class="btn btn-primary" type="submit" th:disabled="${#lists.isEmpty(salePage.customers())}"><i class="bi bi-check-circle"></i> Registra cessione</button>
+                    </form>
+                </section>
+                <p class="alert alert-info" th:unless="${salePage.canSell()}">Nuova cessione non disponibile: il cespite risulta dismesso o già ceduto.</p>
+                <section class="fa-section">
+                    <h2 class="h5">Storico cessioni</h2>
+                    <p class="muted" th:if="${#lists.isEmpty(salePage.history())}">Nessuna cessione registrata.</p>
+                    <article class="border rounded p-3 mb-3" th:each="sale : ${salePage.history()}">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <h3 class="h6" th:text="${#temporals.format(sale.saleDate,'dd/MM/yyyy')+' · Cessione '+sale.id}"></h3>
+                            <span class="badge" th:classappend="${sale.active ? 'bg-success' : 'bg-secondary'}"
+                                  th:text="${sale.active ? 'Attiva' : 'Stornata'}"></span>
+                        </div>
+                        <p th:text="${sale.reason}"></p>
+                        <dl class="row">
+                            <dt class="col-sm-5">Fondo alla cessione</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.accumulatedDepreciation,1,'POINT',2,'COMMA')+' €'}"></dd>
+                            <dt class="col-sm-5">Valore residuo alla cessione</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.carryingAmount,1,'POINT',2,'COMMA')+' €'}"></dd>
+                            <dt class="col-sm-5">Imponibile</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.proceedsNet,1,'POINT',2,'COMMA')+' €'}"></dd>
+                            <dt class="col-sm-5">IVA</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.taxAmount,1,'POINT',2,'COMMA')+' €'}"></dd>
+                            <dt class="col-sm-5">Totale fattura</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.invoiceTotal,1,'POINT',2,'COMMA')+' €'}"></dd>
+                            <dt class="col-sm-5">Plusvalenza</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.gainAmount,1,'POINT',2,'COMMA')+' €'}"></dd>
+                            <dt class="col-sm-5">Minusvalenza</dt><dd class="col-sm-7" th:text="${#numbers.formatDecimal(sale.lossAmount,1,'POINT',2,'COMMA')+' €'}"></dd>
+                        </dl>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <a class="btn btn-outline-primary btn-sm" th:href="@{/invoices/{id}(id=${sale.invoiceId})}"><i class="bi bi-receipt" aria-hidden="true"></i> Fattura cliente</a>
+                            <a class="btn btn-outline-secondary btn-sm" th:href="@{/v2/journal-entries/{id}(id=${sale.invoiceEntryId})}"><i class="bi bi-journal-text" aria-hidden="true"></i> Scrittura fattura</a>
+                            <a class="btn btn-outline-secondary btn-sm" th:href="@{/v2/journal-entries/{id}(id=${sale.saleEntryId})}"><i class="bi bi-journal-text" aria-hidden="true"></i> Scrittura cessione</a>
+                            <a th:if="${sale.creditNoteId != null}" class="btn btn-outline-primary btn-sm" th:href="@{/customer-credit-notes/{id}(id=${sale.creditNoteId})}"><i class="bi bi-file-earmark-minus" aria-hidden="true"></i> Nota di credito</a>
+                            <a th:if="${sale.creditNoteEntryId != null}" class="btn btn-outline-secondary btn-sm" th:href="@{/v2/journal-entries/{id}(id=${sale.creditNoteEntryId})}"><i class="bi bi-journal-text" aria-hidden="true"></i> Scrittura nota di credito</a>
+                            <a th:if="${sale.reversalEntryId != null}" class="btn btn-outline-secondary btn-sm" th:href="@{/v2/journal-entries/{id}(id=${sale.reversalEntryId})}"><i class="bi bi-journal-text" aria-hidden="true"></i> Scrittura storno</a>
+                        </div>
+                        <p th:unless="${sale.active}" th:text="${'Storno del '+#temporals.format(sale.reversalDate,'dd/MM/yyyy')+' · '+sale.reversalReason}"></p>
+                        <details th:if="${sale.active}">
+                            <summary class="fw-semibold">Storna cessione</summary>
+                            <p class="muted mt-2">Disponibile solo con scadenza interamente aperta, senza incassi, compensazioni o note di credito preesistenti. Lo storno riapre il piano e compensa la fattura tramite nota di credito integrale.</p>
+                            <form method="post" th:action="@{/v2/accounts/fixed-assets/sales/{id}/reverse(id=${asset.id()})}">
+                                <input type="hidden" name="scope" th:value="${salePage.scope()}"/>
+                                <input type="hidden" name="saleId" th:value="${sale.id}"/>
+                                <label class="form-label" th:for="${'reversalDate-'+sale.id}">Data storno</label>
+                                <input class="form-control mb-2" th:id="${'reversalDate-'+sale.id}" name="reversalDate" type="date" required th:min="${sale.saleDate}" max="9999-12-31" th:value="${today}"/>
+                                <label class="form-label" th:for="${'reversalReason-'+sale.id}">Motivazione storno</label>
+                                <textarea class="form-control mb-2" th:id="${'reversalReason-'+sale.id}" name="reason" maxlength="500" required></textarea>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" th:id="${'confirmReversal-'+sale.id}" name="confirm" value="true" type="checkbox" required/>
+                                    <label class="form-check-label" th:for="${'confirmReversal-'+sale.id}">Confermo lo storno integrale.</label>
+                                </div>
+                                <button class="btn btn-outline-danger" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Conferma storno cessione</button>
+                            </form>
+                        </details>
+                    </article>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

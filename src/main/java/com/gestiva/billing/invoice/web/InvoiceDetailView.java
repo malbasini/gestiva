@@ -9,6 +9,10 @@ public class InvoiceDetailView {
     private Long deliveryNoteId;
     private String deliveryNoteNumber;
     private Long salesOrderId;
+    private boolean fixedAssetSale;
+
+    public boolean isFixedAssetSale() { return fixedAssetSale; }
+    public void setFixedAssetSale(boolean fixedAssetSale) { this.fixedAssetSale = fixedAssetSale; }
     private String salesOrderNumber;
 
 

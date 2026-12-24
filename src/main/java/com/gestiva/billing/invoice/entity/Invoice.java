@@ -44,8 +44,17 @@ public class Invoice {
     @Column(name = "delivery_note_id")
     private Long deliveryNoteId;
 
-    @Column(name = "sales_order_id", nullable = false)
+    @Column(name = "sales_order_id")
     private Long salesOrderId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "origin_type", nullable = false, length = 30)
+    private InvoiceOrigin originType = InvoiceOrigin.SALES_ORDER;
+
+    public InvoiceOrigin getOriginType() {
+        return originType;
+    }
+
 
     @Column(name = "customer_id", nullable = false)
     private Long customerId;

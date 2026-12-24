@@ -116,11 +116,12 @@
         <strong>DDT di origine:</strong>
         <span th:text="${invoice.deliveryNoteId}">1</span>
     </div>
-    <div th:if="${invoice.deliveryNoteId == null}">
+    <div th:if="${invoice.deliveryNoteId == null and !invoice.fixedAssetSale}">
         <strong>Origine fattura:</strong>
         <span>Fatturazione diretta da ordine</span>
     </div>
-    <div style="margin-top:8px;">
+    <div th:if="${invoice.fixedAssetSale}"><strong>Origine fattura:</strong> Cessione cespite</div>
+    <div style="margin-top:8px;" th:unless="${invoice.fixedAssetSale}">
         <strong>Ordine di origine:</strong>
         <span th:text="${invoice.salesOrderId}">29</span>
     </div>

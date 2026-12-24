@@ -428,10 +428,29 @@ public class FixedAssetService {
         return reversal;
     }
 
+    @Transactional(readOnly = true)
+    public boolean isSaleDisposal(long assetId, long entryId) {
+        return isSaleDisposal(scope(), assetId, entryId);
+    }
+
+    private boolean isSaleDisposal(Scope scope, long assetId, long entryId) {
+        Long n=jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fixed_asset_sale
+                WHERE tenant_id=? AND company_id=? AND asset_id=? AND sale_entry_id=?
+                """, Long.class, scope.tenant(), scope.company(), assetId, entryId);
+        return n != null && n > 0;
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public long disposeWithoutProceeds(long assetId, LocalDate date) {
         Scope scope = scope();
         Asset asset = requireAsset(scope, assetId, true);
+        Long activeSales=jdbc.queryForObject("""
+                SELECT COUNT(*) FROM fixed_asset_sale
+                WHERE tenant_id=? AND company_id=? AND active_asset_id=?
+                """, Long.class, scope.tenant(), scope.company(), assetId);
+        if(activeSales != null && activeSales > 0)
+            throw new BusinessException("Il cespite è ceduto: utilizza la procedura di storno della cessione.");
         if (asset.disposal() != null) {
             if (asset.disposal().date().equals(date)) {
                 return asset.disposal().entryId();
@@ -486,6 +505,9 @@ public class FixedAssetService {
     public long reverseDisposal(long assetId, long originalEntryId) {
         Scope scope = scope();
         Asset asset = requireAsset(scope, assetId, true);
+        if (isSaleDisposal(scope, assetId, originalEntryId)) {
+            throw new BusinessException("Per questa scrittura utilizza lo storno dedicato della cessione.");
+        }
         for (ReversedDisposal previous : reversedDisposals(scope, assetId)) {
             if (previous.originalEntryId() == originalEntryId) {
                 return previous.reversalEntryId();

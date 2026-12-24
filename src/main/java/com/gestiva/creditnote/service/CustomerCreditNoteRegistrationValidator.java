@@ -38,6 +38,8 @@ public final class CustomerCreditNoteRegistrationValidator {
                     "Dati validazione nota cliente mancanti.");
         }
 
+        CustomerCreditNoteOriginGuard.requireOrdinary(invoice);
+
         if (!"ISSUED".equals(invoice.getStatus())
                 || !"DRAFT".equals(draft.getStatus())
                 || !"CUSTOMER".equals(draft.getCreditNoteType())

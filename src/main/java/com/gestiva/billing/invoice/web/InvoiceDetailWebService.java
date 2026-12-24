@@ -1,6 +1,7 @@
 package com.gestiva.billing.invoice.web;
 
 import com.gestiva.billing.invoice.repository.InvoiceLineRepository;
+import com.gestiva.billing.invoice.entity.InvoiceOrigin;
 import com.gestiva.billing.invoice.repository.InvoiceRepository;
 import com.gestiva.common.exception.NotFoundException;
 import com.gestiva.crm.contact.repository.CustomerRepository;
@@ -57,13 +58,16 @@ public class InvoiceDetailWebService {
                 .orElseThrow(() -> new NotFoundException("Cliente non trovato"));
 
 
-        var salesOrder = salesOrderRepository
-                .findByTenantIdAndCompanyIdAndId(
-                        tenantId,
-                        companyId,
-                        invoice.getSalesOrderId()
-                )
-                .orElseThrow(() -> new NotFoundException("Ordine non trovato"));
+        boolean fixedAssetSale = invoice.getOriginType() == InvoiceOrigin.FIXED_ASSET_SALE;
+        if (invoice.getOriginType() == null ||
+                (fixedAssetSale && (invoice.getSalesOrderId() != null || invoice.getDeliveryNoteId() != null)) ||
+                (!fixedAssetSale && invoice.getSalesOrderId() == null)) {
+            throw new NotFoundException("Origine fattura non coerente");
+        }
+        String salesOrderNumber = fixedAssetSale ? null : salesOrderRepository
+                .findByTenantIdAndCompanyIdAndId(tenantId, companyId, invoice.getSalesOrderId())
+                .orElseThrow(() -> new NotFoundException("Ordine non trovato"))
+                .getOrderNumber();
 
         Long deliveryNoteId = invoice.getDeliveryNoteId();
         String deliveryNoteNumber = deliveryNoteId == null ? null : deliveryNoteRepository
@@ -79,7 +83,8 @@ public class InvoiceDetailWebService {
         view.setDeliveryNoteId(deliveryNoteId);
         view.setDeliveryNoteNumber(deliveryNoteNumber);
         view.setSalesOrderId(invoice.getSalesOrderId());
-        view.setSalesOrderNumber(salesOrder.getOrderNumber());
+        view.setSalesOrderNumber(salesOrderNumber);
+        view.setFixedAssetSale(fixedAssetSale);
         view.setCustomerName(customer.getName());
         view.setInvoiceNumber(invoice.getInvoiceNumber());
         view.setStatus(invoice.getStatus());
@@ -89,7 +94,7 @@ public class InvoiceDetailWebService {
         view.setFormattedTaxAmount(PdfFormatUtils.formatMoney(invoice.getTaxAmount()));
         view.setFormattedTotalAmount(PdfFormatUtils.formatMoney(invoice.getTotalAmount()));
         view.setNotes(invoice.getNotes());
-        view.setCancelable("DRAFT".equals(invoice.getStatus()));
+        view.setCancelable(!fixedAssetSale && "DRAFT".equals(invoice.getStatus()));
 
         view.setLines(lines.stream().map(line -> {
             InvoiceDetailLineView l = new InvoiceDetailLineView();

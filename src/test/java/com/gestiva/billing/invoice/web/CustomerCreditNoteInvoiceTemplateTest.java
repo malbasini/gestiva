@@ -72,7 +72,9 @@ class CustomerCreditNoteInvoiceTemplateTest {
         return value;
     }
 
-    private String render(boolean canCreate) {
+    private String render(boolean canCreate) { return render(canCreate, false); }
+
+    private String render(boolean canCreate, boolean fixedAssetSale) {
 
         StaticApplicationContext applicationContext =
                 new StaticApplicationContext();
@@ -118,7 +120,9 @@ class CustomerCreditNoteInvoiceTemplateTest {
                                     request,
                                     response));
 
-            context.setVariable("invoice", invoice());
+            var value = invoice();
+            value.setFixedAssetSale(fixedAssetSale);
+            context.setVariable("invoice", value);
             context.setVariable("tenantId", 2L);
             context.setVariable("activeMenu", "invoices");
 
@@ -296,5 +300,15 @@ class CustomerCreditNoteInvoiceTemplateTest {
 
         System.out.println(
                 "CCN_TEMPLATE_UNAUTHORIZED_HIDDEN: OK");
+    }
+    @Test
+    void dedicatedSaleHidesOrdinaryFormsAndOrderOriginEvenIfFlagTrue() {
+        String html = render(true, true);
+        assertFalse(html.contains(FULL_ACTION));
+        assertFalse(html.contains(PARTIAL_ACTION));
+        assertFalse(html.contains("Fatturazione diretta da ordine"));
+        assertTrue(html.contains("Cessione cespite"));
+        assertTrue(html.contains("Note di credito cliente"));
+        assertTrue(html.contains("storno della cessione"));
     }
 }

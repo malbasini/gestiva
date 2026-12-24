@@ -8,6 +8,10 @@ public class InvoiceDocumentView {
     private Long customerId;
     private Long deliveryNoteId;
     private Long salesOrderId;
+    private boolean fixedAssetSale;
+
+    public boolean isFixedAssetSale() { return fixedAssetSale; }
+    public void setFixedAssetSale(boolean fixedAssetSale) { this.fixedAssetSale = fixedAssetSale; }
 
     private String customerName;
     private String invoiceNumber;

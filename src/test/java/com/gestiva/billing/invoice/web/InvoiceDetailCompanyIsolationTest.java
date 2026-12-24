@@ -134,6 +134,29 @@ class InvoiceDetailCompanyIsolationTest {
         verifyNoInteractions(invoiceLineRepository);
     }
 
+    @Test
+    void dedicatedInvoiceDoesNotLookUpOrderOrDdt() {
+        var invoice = new Invoice();
+        invoice.setId(11L);
+        invoice.setCustomerId(21L);
+        invoice.setInvoiceNumber("FA-00001");
+        invoice.setInvoiceDate(LocalDate.of(2026, 12, 11));
+        invoice.setStatus("ISSUED");
+        org.springframework.test.util.ReflectionTestUtils.setField(invoice, "originType",
+                com.gestiva.billing.invoice.entity.InvoiceOrigin.FIXED_ASSET_SALE);
+        when(companyContext.requireCurrentCompanyId()).thenReturn(COMPANY_ID);
+        when(invoiceRepository.findByTenantIdAndCompanyIdAndId(TENANT_ID, COMPANY_ID, 11L)).thenReturn(Optional.of(invoice));
+        when(customerRepository.findByTenantIdAndId(TENANT_ID, 21L)).thenReturn(Optional.of(new Customer()));
+        when(invoiceLineRepository.findByTenantIdAndInvoiceIdOrderByLineNoAsc(TENANT_ID, 11L)).thenReturn(List.of());
+        var detail = service.getDetail(TENANT_ID, 11L);
+        org.junit.jupiter.api.Assertions.assertTrue(detail.isFixedAssetSale());
+        assertNull(detail.getSalesOrderId());
+        assertNull(detail.getSalesOrderNumber());
+        assertNull(detail.getDeliveryNoteNumber());
+        org.junit.jupiter.api.Assertions.assertFalse(detail.isCancelable());
+        verifyNoInteractions(salesOrderRepository, deliveryNoteRepository);
+    }
+
     private Invoice invoice(Long deliveryNoteId) {
         var invoice = new Invoice();
         invoice.setId(11L);

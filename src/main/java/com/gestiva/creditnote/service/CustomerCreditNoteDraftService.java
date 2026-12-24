@@ -76,6 +76,8 @@ public class CustomerCreditNoteDraftService {
                 .orElseThrow(() -> new BusinessException(
                         "Fattura cliente non trovata nella società attiva."));
 
+        CustomerCreditNoteOriginGuard.requireOrdinary(invoice);
+
         if (!"ISSUED".equals(invoice.getStatus())) {
             throw new BusinessException(
                     "È possibile rettificare soltanto fatture ISSUED.");
@@ -232,6 +234,8 @@ public class CustomerCreditNoteDraftService {
                         tenantId, companyId, customerInvoiceId)
                 .orElseThrow(() -> new BusinessException(
                         "Fattura cliente non trovata nella società attiva."));
+
+        CustomerCreditNoteOriginGuard.requireOrdinary(invoice);
 
         if (!"ISSUED".equals(invoice.getStatus())) {
             throw new BusinessException(

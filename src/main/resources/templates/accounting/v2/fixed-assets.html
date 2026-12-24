@@ -179,6 +179,10 @@
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <h2 class="h5" th:text="${asset.description()}"></h2>
                         <a class="btn btn-outline-primary btn-sm"
+                           th:href="@{/v2/accounts/fixed-assets/sales/{id}(id=${asset.id()})}">
+                            <i class="bi bi-receipt"></i> Cessioni e storni
+                        </a>
+                        <a class="btn btn-outline-primary btn-sm"
                            th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.id()})}">
                             <i class="bi bi-c-circle"></i> Apri anagrafica cespite
                         </a>
@@ -221,7 +225,7 @@
                     </div>
                     <p th:if="${result.next() == null and asset.disposal() == null}" class="muted">Piano completato.</p>
                     <div th:if="${asset.disposal() != null}" th:with="disposal=${asset.disposal()}" class="border rounded p-3 mb-3">
-                        <h3 class="h6">Dismesso · Piano chiuso</h3>
+                        <h3 class="h6" th:text="${selectedSaleDisposal ? 'Ceduto · Piano chiuso' : 'Dismesso · Piano chiuso'}">Dismesso · Piano chiuso</h3>
                         <dl class="row mb-0">
                             <dt class="col-sm-5">Data di dismissione</dt>
                             <dd class="col-sm-7" th:text="${#temporals.format(disposal.date(), 'dd/MM/yyyy')}"></dd>
@@ -233,7 +237,8 @@
                             <dd class="col-sm-7"><a th:href="@{/v2/journal-entries/{id}(id=${disposal.entryId()})}"
                                                     th:text="${disposal.entryNumber()}"></a></dd>
                         </dl>
-                        <details class="mt-3">
+                        <p class="muted mt-2" th:if="${selectedSaleDisposal}">Per lo storno utilizza Cessioni e storni.</p>
+                        <details class="mt-3" th:unless="${selectedSaleDisposal}">
                             <summary class="fw-semibold">Storna dismissione</summary>
                             <p class="muted mt-2 mb-2">
                                 Gestiva inverte Dare e Avere della scrittura
@@ -250,7 +255,7 @@
                     </div>
                     <div th:unless="${#lists.isEmpty(result.disposalHistory())}" class="table-responsive">
                         <table class="table align-middle">
-                            <caption class="caption-top">Dismissioni stornate</caption>
+                            <caption class="caption-top">Dismissioni e cessioni stornate</caption>
                             <thead>
                             <tr>
                                 <th scope="col">Data</th>
@@ -365,7 +370,7 @@
                             <td th:text="${asset.invoiceId() != null ? 'Fattura · ' + asset.invoiceNumber() : 'Acquisizione autonoma · ' + asset.documentReference()}"></td>
                             <td class="text-end" th:text="${#numbers.formatDecimal(asset.cost(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
                             <td class="text-end" th:text="${#numbers.formatDecimal(asset.carryingAmount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></td>
-                            <td th:text="${asset.disposal() != null ? 'Dismesso' : (asset.carryingAmount().signum() == 0 ? 'Completato' : (asset.accumulated().signum() == 0 ? 'Da iniziare' : 'In corso'))}"></td>
+                            <td th:text="${asset.disposal() != null ? 'Dismesso / ceduto' : (asset.carryingAmount().signum() == 0 ? 'Completato' : (asset.accumulated().signum() == 0 ? 'Da iniziare' : 'In corso'))}"></td>
                         </tr>
                         </tbody>
                     </table>

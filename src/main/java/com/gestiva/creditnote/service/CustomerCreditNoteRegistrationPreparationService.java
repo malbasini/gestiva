@@ -99,6 +99,8 @@ public class CustomerCreditNoteRegistrationPreparationService {
                         "Fattura cliente originale non trovata "
                                 + "nella società attiva."));
 
+        CustomerCreditNoteOriginGuard.requireOrdinary(originalInvoice);
+
         if (!"ISSUED".equals(originalInvoice.getStatus())) {
             throw new BusinessException(
                     "La fattura cliente originale deve essere ISSUED.");

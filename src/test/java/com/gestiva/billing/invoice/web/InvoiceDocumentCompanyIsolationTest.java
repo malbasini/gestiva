@@ -64,4 +64,21 @@ class InvoiceDocumentCompanyIsolationTest {
                 customerRepository
         );
     }
+    @Test
+    void dedicatedSaleDocumentHasNoOrderOrDdt() {
+        var invoice = new com.gestiva.billing.invoice.entity.Invoice();
+        invoice.setId(11L);
+        invoice.setCustomerId(21L);
+        invoice.setInvoiceDate(java.time.LocalDate.of(2026, 12, 11));
+        org.springframework.test.util.ReflectionTestUtils.setField(invoice, "originType",
+                com.gestiva.billing.invoice.entity.InvoiceOrigin.FIXED_ASSET_SALE);
+        when(companyContext.requireCurrentCompanyId()).thenReturn(COMPANY_ID);
+        when(invoiceRepository.findByTenantIdAndCompanyIdAndId(TENANT_ID, COMPANY_ID, 11L)).thenReturn(Optional.of(invoice));
+        when(customerRepository.findByTenantIdAndId(TENANT_ID, 21L)).thenReturn(Optional.of(new com.gestiva.crm.contact.entity.Customer()));
+        when(invoiceLineRepository.findByTenantIdAndInvoiceIdOrderByLineNoAsc(TENANT_ID, 11L)).thenReturn(java.util.List.of());
+        var document = service.getDocument(TENANT_ID, 11L);
+        org.junit.jupiter.api.Assertions.assertTrue(document.isFixedAssetSale());
+        org.junit.jupiter.api.Assertions.assertNull(document.getSalesOrderId());
+        org.junit.jupiter.api.Assertions.assertNull(document.getDeliveryNoteId());
+    }
 }

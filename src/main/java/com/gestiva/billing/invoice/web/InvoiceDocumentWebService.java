@@ -1,6 +1,7 @@
 package com.gestiva.billing.invoice.web;
 
 import com.gestiva.billing.invoice.repository.InvoiceLineRepository;
+import com.gestiva.billing.invoice.entity.InvoiceOrigin;
 import com.gestiva.billing.invoice.repository.InvoiceRepository;
 import com.gestiva.common.exception.NotFoundException;
 import com.gestiva.crm.contact.repository.CustomerRepository;
@@ -45,6 +46,13 @@ public class InvoiceDocumentWebService {
                         new NotFoundException("Fattura non trovata")
                 );
 
+        boolean fixedAssetSale = invoice.getOriginType() == InvoiceOrigin.FIXED_ASSET_SALE;
+        if (invoice.getOriginType() == null ||
+                (fixedAssetSale && (invoice.getSalesOrderId() != null || invoice.getDeliveryNoteId() != null)) ||
+                (!fixedAssetSale && invoice.getSalesOrderId() == null)) {
+            throw new NotFoundException("Origine fattura non coerente");
+        }
+
         var customer = customerRepository.findByTenantIdAndId(tenantId, invoice.getCustomerId())
                 .orElseThrow(() -> new NotFoundException("Cliente non trovato"));
 
@@ -52,6 +60,7 @@ public class InvoiceDocumentWebService {
 
         InvoiceDocumentView view = new InvoiceDocumentView();
         view.setId(invoice.getId());
+        view.setFixedAssetSale(fixedAssetSale);
         view.setCustomerId(invoice.getCustomerId());
         view.setDeliveryNoteId(invoice.getDeliveryNoteId());
         view.setSalesOrderId(invoice.getSalesOrderId());

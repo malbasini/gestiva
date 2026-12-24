@@ -80,6 +80,7 @@ public class InvoiceDetailPageController {
 
         boolean canCreateCustomerCreditNote =
                 authorized
+                        && !invoice.isFixedAssetSale()
                         && "ISSUED".equals(invoice.getStatus());
 
         model.addAttribute(

@@ -77,20 +77,21 @@
             </div>
           </div>
           <div class="info-box">
-                <div class="label">DDT origine</div>
+                <div class="label" th:text="${invoice.fixedAssetSale ? 'Origine fattura' : 'DDT origine'}">DDT origine</div>
                 <div class="value"
                      th:if="${invoice.deliveryNoteId != null}"
                      th:text="${invoice.deliveryNoteNumber}">
                     1
                 </div>
                 <div class="value muted"
-                     th:if="${invoice.deliveryNoteId == null}">
+                     th:if="${invoice.deliveryNoteId == null and !invoice.fixedAssetSale}">
                     Fatturazione diretta da ordine
                 </div>
+                <div class="value" th:if="${invoice.fixedAssetSale}">Cessione cespite</div>
             </div>
         </div>
         <div class="info-grid three-cols">
-          <div class="info-box">
+          <div class="info-box" th:unless="${invoice.fixedAssetSale}">
             <div class="label">Ordine origine</div>
             <div class="value" th:text="${invoice.salesOrderNumber}">29</div>
           </div>
@@ -169,10 +170,11 @@
                       Note di credito cliente
                   </h2>
               </div>
+              <p class="alert alert-info" th:if="${invoice.fixedAssetSale}">Per rettificare questa fattura occorre utilizzare lo storno della cessione nel modulo cespiti.</p>
               <!-- GESTIVA V2 - PASSO 5.13.2395BZ -->
               <!-- Creazione CCN completa da fattura ISSUED -->
               <div class="mb-4"
-                   th:if="${canCreateCustomerCreditNote}">
+                   th:if="${canCreateCustomerCreditNote and !invoice.fixedAssetSale}">
                   <h3 class="h6 mb-2">
                       Nuova nota di credito completa
                   </h3>
@@ -214,7 +216,7 @@
               <!-- Creazione nota di credito cliente parziale -->
 
               <section class="mt-4 mb-4"
-                       th:if="${canCreateCustomerCreditNote}"
+                       th:if="${canCreateCustomerCreditNote and !invoice.fixedAssetSale}"
                        aria-labelledby="customer-partial-credit-title">
                   <h3 id="customer-partial-credit-title"
                       class="h6 mb-2">

@@ -47,6 +47,9 @@ public class FixedAssetController {
             result = assets.view(pageIndex, null, null);
         }
         model.addAttribute("result", result);
+        var selected=result.selected();
+        model.addAttribute("selectedSaleDisposal", selected != null && selected.disposal() != null
+                && assets.isSaleDisposal(selected.id(),selected.disposal().entryId()));
         List<Category> active = invoiceId == null ? List.of() : categories.listActive();
         model.addAttribute("activeCategories", active);
 
