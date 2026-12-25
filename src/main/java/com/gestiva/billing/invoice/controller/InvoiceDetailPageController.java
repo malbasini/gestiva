@@ -2,12 +2,17 @@
 package com.gestiva.billing.invoice.controller;
 
 import com.gestiva.billing.invoice.web.InvoiceDetailWebService;
+import com.gestiva.common.util.NumberInputUtils;
+import com.gestiva.creditnote.entity.CreditNote;
 import com.gestiva.creditnote.service.CustomerCreditNoteDetailService;
+import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.security.usercontext.TenantContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @Controller
 @RequestMapping("/invoices")
@@ -57,12 +62,18 @@ public class InvoiceDetailPageController {
 
         // Recupera esclusivamente note CUSTOMER
         // appartenenti alla fattura e alla società attiva.
-        model.addAttribute(
-                "customerCreditNotes",
-                creditNoteDetailService
-                        .findCustomerNotesForInvoice(
-                                resolvedTenantId, id)
-        );
+
+        List<CreditNote> notes = creditNoteDetailService
+                .findCustomerNotesForInvoice(
+                        resolvedTenantId, id);
+
+        model.addAttribute("customerCreditNotes", notes);
+
+        for (CreditNote note : notes){
+            String totalAmount = PdfFormatUtils.formatMoney(note.getTotalAmount());
+            model.addAttribute("totalAmount",totalAmount);
+        }
+
 
         // I ruoli di creazione coincidono con quelli
         // autorizzati in SecurityConfig.

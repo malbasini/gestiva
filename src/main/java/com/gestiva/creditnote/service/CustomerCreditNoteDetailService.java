@@ -3,15 +3,18 @@ package com.gestiva.creditnote.service;
 
 import com.gestiva.billing.invoice.repository.InvoiceRepository;
 import com.gestiva.common.exception.NotFoundException;
+import com.gestiva.common.util.NumberInputUtils;
 import com.gestiva.creditnote.entity.CreditNote;
 import com.gestiva.creditnote.entity.CreditNoteLine;
 import com.gestiva.creditnote.repository.CreditNoteRepository;
 import com.gestiva.creditnote.repository.CreditNoteLineRepository;
+import com.gestiva.documents.pdf.PdfFormatUtils;
 import com.gestiva.security.company.context.CompanyContext;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 
