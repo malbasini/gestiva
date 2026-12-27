@@ -2,6 +2,7 @@
 package com.gestiva.billing.invoice.web;
 
 import org.junit.jupiter.api.Test;
+import com.gestiva.creditnote.entity.CreditNote;
 
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -75,6 +76,10 @@ class CustomerCreditNoteInvoiceTemplateTest {
     private String render(boolean canCreate) { return render(canCreate, false); }
 
     private String render(boolean canCreate, boolean fixedAssetSale) {
+        return render(canCreate, fixedAssetSale, List.of());
+    }
+
+    private String render(boolean canCreate, boolean fixedAssetSale, List<CreditNote> notes) {
 
         StaticApplicationContext applicationContext =
                 new StaticApplicationContext();
@@ -120,6 +125,7 @@ class CustomerCreditNoteInvoiceTemplateTest {
                                     request,
                                     response));
 
+            context.setLocale(java.util.Locale.US);
             var value = invoice();
             value.setFixedAssetSale(fixedAssetSale);
             context.setVariable("invoice", value);
@@ -128,7 +134,7 @@ class CustomerCreditNoteInvoiceTemplateTest {
 
             context.setVariable(
                     "customerCreditNotes",
-                    List.of());
+                    notes);
 
             context.setVariable(
                     "canCreateCustomerCreditNote",
@@ -310,5 +316,38 @@ class CustomerCreditNoteInvoiceTemplateTest {
         assertTrue(html.contains("Cessione cespite"));
         assertTrue(html.contains("Note di credito cliente"));
         assertTrue(html.contains("storno della cessione"));
+    }
+
+    private static CreditNote creditNote(long id, String number, String amount, String currency) {
+        CreditNote note = new CreditNote();
+        note.setId(id);
+        note.setCreditNoteNumber(number);
+        note.setCreditNoteDate(java.time.LocalDate.of(2026, 12, 26));
+        note.setReason("Rettifica");
+        note.setStatus("REGISTERED");
+        note.setTotalAmount(new BigDecimal(amount));
+        note.setCurrencyCode(currency);
+        return note;
+    }
+
+    private static String creditNoteRow(String html, String number) {
+        int start = html.indexOf(number);
+        assertTrue(start >= 0, "Missing note " + number);
+        int end = html.indexOf("</tr>", start);
+        assertTrue(end > start, "Missing note row " + number);
+        return html.substring(start, end);
+    }
+
+    @Test
+    void displaysEachCreditNoteAmountInItalianFormatIndependentlyOfLocale() {
+        String html = render(false, false, List.of(
+                creditNote(801L, "CCN-FORMAT-A", "15860.00", "EUR"),
+                creditNote(802L, "CCN-FORMAT-B", "122.50", "EUR"),
+                creditNote(803L, "CCN-FORMAT-C", "0.00", "USD")
+        ));
+        assertTrue(creditNoteRow(html, "CCN-FORMAT-A").contains(">15.860,00 EUR<"));
+        assertTrue(creditNoteRow(html, "CCN-FORMAT-B").contains(">122,50 EUR<"));
+        assertTrue(creditNoteRow(html, "CCN-FORMAT-C").contains(">0,00 USD<"));
+        assertFalse(creditNoteRow(html, "CCN-FORMAT-A").contains(">122,50 EUR<"));
     }
 }

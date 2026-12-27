@@ -93,4 +93,8 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
             Long tenantId,
             Long companyId
     );
+
+    // Trial balance: all posted history up to and including the cutoff.
+    List<JournalEntry> findByTenantIdAndCompanyIdAndPostedTrueAndEntryDateLessThanEqualOrderByEntryDateAscIdAsc(
+            Long tenantId, Long companyId, java.time.LocalDate dateTo);
 }

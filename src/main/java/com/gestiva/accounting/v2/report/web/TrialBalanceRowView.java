@@ -1,77 +1,43 @@
 package com.gestiva.accounting.v2.report.web;
 
-public class TrialBalanceRowView {
+import com.gestiva.accounting.v2.report.core.TrialBalanceCalculator.Row;
+import com.gestiva.documents.pdf.PdfFormatUtils;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
 
-    private Long accountId;
-    private String accountCode;
-    private String accountName;
-    private String accountType;
-    private String nature;
-    private String formattedTotalDebit;
-    private String formattedTotalCredit;
-    private String formattedBalance;
+public final class TrialBalanceRowView {
+    private final Row row;
+    public TrialBalanceRowView(Row row) { this.row = Objects.requireNonNull(row); }
 
-    public Long getAccountId() {
-        return accountId;
-    }
-
-    public void setAccountId(Long accountId) {
-        this.accountId = accountId;
-    }
-
-    public String getAccountCode() {
-        return accountCode;
-    }
-
-    public void setAccountCode(String accountCode) {
-        this.accountCode = accountCode;
-    }
-
-    public String getAccountName() {
-        return accountName;
-    }
-
-    public void setAccountName(String accountName) {
-        this.accountName = accountName;
-    }
-
+    public Long getAccountId() { return row.account().id(); }
+    public String getAccountCode() { return row.account().code(); }
+    public String getAccountName() { return row.account().name(); }
     public String getAccountType() {
-        return accountType;
+        return switch (row.account().type()) {
+            case ASSET -> "Attività";
+            case LIABILITY -> "Passività";
+            case EQUITY -> "Patrimonio netto";
+            case REVENUE -> "Ricavi";
+            case COST -> "Costi";
+        };
     }
-
-    public void setAccountType(String accountType) {
-        this.accountType = accountType;
-    }
-
     public String getNature() {
-        return nature;
+        return switch (row.account().nature()) {
+            case DEBIT -> "Dare";
+            case CREDIT -> "Avere";
+        };
     }
+    public boolean isActive() { return row.account().active(); }
+    public String getStatus() { return isActive() ? "Attivo" : "Disattivato"; }
 
-    public void setNature(String nature) {
-        this.nature = nature;
+    /** Column order is shared by HTML, CSV and XLSX. */
+    public List<BigDecimal> getAmounts() {
+        return List.of(row.openingDebit(), row.openingCredit(),
+                row.movementDebit(), row.movementCredit(),
+                row.closingDebit(), row.closingCredit());
     }
-
-    public String getFormattedTotalDebit() {
-        return formattedTotalDebit;
-    }
-
-    public void setFormattedTotalDebit(String formattedTotalDebit) {
-        this.formattedTotalDebit = formattedTotalDebit;
-    }
-
-    public String getFormattedTotalCredit() {
-        return formattedTotalCredit;
-    }
-
-    public void setFormattedTotalCredit(String formattedTotalCredit) {
-        this.formattedTotalCredit = formattedTotalCredit;
-    }
-
-    public String getFormattedBalance() {
-        return formattedBalance;
-    }
-
-    public void setFormattedBalance(String formattedBalance) {
-        this.formattedBalance = formattedBalance;
+    public List<String> getFormattedAmounts() {
+        return getAmounts().stream().map(PdfFormatUtils::formatMoney).toList();
     }
 }
