@@ -1,45 +1,37 @@
 package com.gestiva.accounting.v2.report.web;
 
 import org.springframework.stereotype.Service;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.StringJoiner;
 
 @Service
 public class AccountLedgerCsvExportService {
-
     public byte[] export(AccountLedgerView ledger) {
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF');
-        sb.append("Conto;Dal;Al;Data;Numero;Causale;Descrizione;Dare;Avere;Saldo progressivo\n");
-
-        if (ledger.getRows() != null) {
-            String accountLabel = buildAccountLabel(ledger);
-
-            for (AccountLedgerRowView row : ledger.getRows()) {
-                sb.append(csv(accountLabel)).append(';')
-                        .append(csv(ledger.getFormattedDateFrom())).append(';')
-                        .append(csv(ledger.getFormattedDateTo())).append(';')
-                        .append(csv(row.getFormattedEntryDate())).append(';')
-                        .append(csv(row.getEntryNumber())).append(';')
-                        .append(csv(row.getCausalCodeLabel())).append(';')
-                        .append(csv(row.getDescription())).append(';')
-                        .append(csv(row.getFormattedDebit())).append(';')
-                        .append(csv(row.getFormattedCredit())).append(';')
-                        .append(csv(row.getFormattedProgressiveBalance())).append('\n');
-            }
+        sb.append(String.join(";", AccountLedgerView.EXPORT_HEADERS)).append('\n');
+        for (var row : ledger.exportRows()) {
+            append(sb, row.labels(), row.amounts());
         }
-
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private String buildAccountLabel(AccountLedgerView ledger) {
-        String code = ledger.getAccountCode() == null ? "" : ledger.getAccountCode();
-        String name = ledger.getAccountName() == null ? "" : ledger.getAccountName();
-        return code.isBlank() ? name : code + " - " + name;
+    private void append(StringBuilder sb, List<String> labels, List<BigDecimal> amounts) {
+        StringJoiner line = new StringJoiner(";");
+        for (String label : labels) line.add(csv(label));
+        // Semicolon-separated Italian CSV: decimal comma, no grouping, no rounding.
+        for (BigDecimal amount : amounts) line.add(amount.toPlainString().replace('.', ','));
+        sb.append(line).append('\n');
     }
 
     private String csv(String value) {
-        if (value == null) {
-            return "\"\"";
+        // Quoting alone does not neutralize spreadsheet formulas in text fields.
+        String stripped = value.stripLeading();
+        if ((!stripped.isEmpty() && "=+-@".indexOf(stripped.charAt(0)) >= 0)
+                || (!value.isEmpty() && Character.isISOControl(value.charAt(0)))) {
+            value = "'" + value;
         }
         return "\"" + value.replace("\"", "\"\"") + "\"";
     }

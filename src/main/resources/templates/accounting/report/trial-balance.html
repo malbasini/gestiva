@@ -5,12 +5,62 @@
   <title>Bilancino di verifica</title>
   <link rel="stylesheet" th:href="@{/css/app.css}"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"/>
+  <style>
+    /* C.02.003H: wider report surface, locally scrollable tables. */
+    .accounting-report-main,
+    .accounting-report-main > .page,
+    .accounting-report-main > .page > .card {
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .accounting-report-main > .page { max-width: none; }
+    .accounting-report-main .table-wrap {
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      overflow-x: auto;
+    }
+    .accounting-report-main .table-wrap > .table {
+      table-layout: auto;
+      width: max-content;
+      min-width: 100%;
+      max-width: none;
+    }
+    .accounting-report-main .table-wrap > .table th,
+    .accounting-report-main .table-wrap > .table td {
+      white-space: nowrap;
+      overflow-wrap: normal;
+      word-break: normal;
+      padding: 8px 10px;
+      vertical-align: middle;
+    }
+    .accounting-report-main .table-wrap > .table .text-right {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .accounting-report-main .table-wrap > .table tfoot th[colspan] {
+      text-align: left;
+    }
+    .accounting-report-main .table-wrap > .table .text-center {
+      text-align: center;
+    }
+    .accounting-report-main .table-wrap > .table td.link-actions {
+      display: table-cell;
+      white-space: nowrap;
+    }
+    .accounting-report-main .table-wrap > .table td.link-actions a {
+      display: inline-flex;
+      align-items: center;
+      gap: .25rem;
+      white-space: nowrap;
+    }
+  </style>
 </head>
 <body>
 <div class="app-shell">
   <div th:replace="~{fragments/layout :: appHeader}"></div>
 
-  <main class="app-main">
+  <main class="app-main accounting-report-main">
     <div class="page">
       <div class="card">
         <div th:replace="~{fragments/layout :: flashMessages}"></div>
@@ -100,7 +150,7 @@
         </p>
 
         <div class="table-wrap" style="margin-top:20px; overflow-x:auto;">
-          <table class="table" style="min-width:1200px;">
+          <table class="table">
             <thead>
             <tr>
               <th scope="col" rowspan="2">Codice</th>
@@ -154,7 +204,7 @@
           </table>
         </div>
         <p class="muted" style="margin-top:12px;">
-          Il mastrino e gli altri prospetti mantengono per ora i rispettivi criteri di lettura;
+          La situazione sintetica e la situazione per classi mantengono per ora i rispettivi criteri di lettura;
           non sono ancora allineati ai saldi iniziali e ai filtri di questo bilancino.
         </p>
 
