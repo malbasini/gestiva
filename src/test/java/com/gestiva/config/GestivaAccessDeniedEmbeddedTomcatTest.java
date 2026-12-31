@@ -231,7 +231,7 @@ class GestivaAccessDeniedEmbeddedTomcatTest {
                     securityConfig.securityFilterChain(
                             http,
                             loginFilter,
-                            authenticationProvider
+                            authenticationProvider, rememberMeServices
                     );
 
             FilterChainProxy proxy =
@@ -308,7 +308,7 @@ class GestivaAccessDeniedEmbeddedTomcatTest {
 
             context.addFilterMap(filterMapping);
 
-            tomcat.getConnector();
+            assertTrue(tomcat.getConnector().setProperty("address", "127.0.0.1"));
             tomcat.start();
 
             int assignedPort =

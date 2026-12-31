@@ -142,7 +142,7 @@ class CustomerCreditNoteRegistrationSecurityMvcTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        provider
+                        provider, rememberMeServices
                 );
 
         CustomerCreditNoteRegistrationPageController controller =

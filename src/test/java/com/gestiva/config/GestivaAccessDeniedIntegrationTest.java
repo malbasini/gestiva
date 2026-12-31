@@ -102,7 +102,7 @@ class GestivaAccessDeniedIntegrationTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy =

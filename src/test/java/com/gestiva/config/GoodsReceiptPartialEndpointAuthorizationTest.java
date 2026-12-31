@@ -124,7 +124,7 @@ class GoodsReceiptPartialEndpointAuthorizationTest {
                     securityConfig.securityFilterChain(
                             http,
                             loginFilter,
-                            authenticationProvider
+                            authenticationProvider, rememberMeServices
                     );
 
             FilterChainProxy proxy =

@@ -90,7 +90,7 @@ class CompanyManagementSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);
@@ -208,7 +208,7 @@ class CompanyManagementSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);
@@ -330,7 +330,7 @@ class CompanyManagementSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);
@@ -458,7 +458,7 @@ class CompanyManagementSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);
@@ -586,7 +586,7 @@ class CompanyManagementSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);
@@ -780,7 +780,7 @@ class CompanyManagementSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);

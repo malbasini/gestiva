@@ -128,7 +128,7 @@ class WarehouseLocationHttpSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        provider
+                        provider, rememberMeServices
                 );
 
         mvc = MockMvcBuilders

@@ -109,7 +109,7 @@ class SupplierInvoiceEndpointAuthorizationTest {
                     securityConfig.securityFilterChain(
                             http,
                             loginFilter,
-                            authenticationProvider
+                            authenticationProvider, rememberMeServices
                     );
 
             FilterChainProxy proxy =

@@ -150,7 +150,7 @@ class CustomerCreditNoteCompensationIntegratedMvcTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         mvc = MockMvcBuilders

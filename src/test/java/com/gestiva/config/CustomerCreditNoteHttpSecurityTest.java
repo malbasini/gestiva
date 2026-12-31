@@ -154,7 +154,7 @@ class CustomerCreditNoteHttpSecurityTest {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        provider);
+                        provider, rememberMeServices);
 
         mvc = MockMvcBuilders
                 .standaloneSetup(new TestController())

@@ -110,7 +110,7 @@ class GoodsReceiptPartialSecurityMvcIT {
                 securityConfig.securityFilterChain(
                         http,
                         loginFilter,
-                        authenticationProvider
+                        authenticationProvider, rememberMeServices
                 );
 
         FilterChainProxy proxy = new FilterChainProxy(chain);
@@ -145,6 +145,7 @@ class GoodsReceiptPartialSecurityMvcIT {
                 eq(2L),
                 eq(100L),
                 eq(50L),
+                org.mockito.ArgumentMatchers.<Long>isNull(),
                 anyMap()
         )).thenReturn(301L);
 
@@ -161,6 +162,7 @@ class GoodsReceiptPartialSecurityMvcIT {
                 2L,
                 100L,
                 50L,
+                null,
                 Map.of(200L, new BigDecimal("8.000"))
         );
 
@@ -214,6 +216,7 @@ class GoodsReceiptPartialSecurityMvcIT {
                 eq(2L),
                 eq(100L),
                 eq(50L),
+                org.mockito.ArgumentMatchers.<Long>isNull(),
                 anyMap()
         )).thenReturn(302L);
 
@@ -230,6 +233,7 @@ class GoodsReceiptPartialSecurityMvcIT {
                 2L,
                 100L,
                 50L,
+                null,
                 Map.of(200L, new BigDecimal("7.000"))
         );
 

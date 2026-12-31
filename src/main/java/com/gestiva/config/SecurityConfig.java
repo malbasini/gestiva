@@ -59,11 +59,29 @@ public class SecurityConfig {
         );
         return filter;
     }
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<
+            TenantUsernamePasswordAuthenticationFilter>
+            tenantLoginFilterServletRegistration(
+                    TenantUsernamePasswordAuthenticationFilter filter
+            ) {
+
+        var registration =
+                new org.springframework.boot.web.servlet
+                        .FilterRegistrationBean<>(filter);
+
+        registration.setEnabled(false);
+
+        return registration;
+    }
+
     // 🔑 Config della security
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             TenantUsernamePasswordAuthenticationFilter tenantUsernamePasswordAuthenticationFilter,
-                                            AuthenticationProvider authenticationProvider) throws Exception {
+                                            AuthenticationProvider authenticationProvider,
+            @org.springframework.beans.factory.annotation.Qualifier("rememberMeServices")
+            org.springframework.security.web.authentication.RememberMeServices rememberMeServices) throws Exception {
         http
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         "/billing/paypal/webhook",
@@ -241,19 +259,13 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exceptions -> exceptions
                         .accessDeniedHandler(new GestivaAccessDeniedHandler())
+                        .authenticationEntryPoint(
+                                new org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint("/login")
+                        )
                 )
-                .formLogin(form -> form
-                        .loginPage("/login")
-                        .usernameParameter("email")
-                        .passwordParameter("password")
-                        .defaultSuccessUrl("/", true)
-                )
+                .formLogin(form -> form.disable())
                 .rememberMe(rememberMe -> rememberMe
-                        .rememberMeParameter("rememberMe")
-                        .tokenValiditySeconds(2 * 24 * 60 * 60)
-                        .key("make")
-                        .userDetailsService(userDetailsService)
-                        .tokenRepository(persistentTokenRepository(dataSource))
+                        .rememberMeServices(rememberMeServices)
                 )
                 .logout(logout -> logout
                         .logoutUrl("/logout")
@@ -302,15 +314,22 @@ public class SecurityConfig {
     @Bean
     public org.springframework.security.web.authentication.RememberMeServices rememberMeServices(
             com.gestiva.security.auth.CustomUserDetailsService customUserDetailsService,
-            org.springframework.security.web.authentication.rememberme.PersistentTokenRepository persistentTokenRepository
+            org.springframework.security.web.authentication.rememberme.PersistentTokenRepository persistentTokenRepository,
+            @org.springframework.beans.factory.annotation.Value("${gestiva.security.remember-me.key}")
+            String rememberMeKey
     ) {
+        if (rememberMeKey == null || rememberMeKey.isBlank() || rememberMeKey.length() < 32) {
+            throw new IllegalArgumentException("Remember-me key must contain at least 32 characters");
+        }
+
         var services = new org.springframework.security.web.authentication.rememberme.PersistentTokenBasedRememberMeServices(
-                "gestiva-remember-me-key",
+                rememberMeKey,
                 customUserDetailsService,
                 persistentTokenRepository
         );
         services.setParameter("rememberMe");
-        services.setTokenValiditySeconds(3 * 24 * 60 * 60);
+        services.setAlwaysRemember(false);
+        services.setTokenValiditySeconds(2 * 24 * 60 * 60);
         return services;
     }
 
