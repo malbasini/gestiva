@@ -97,7 +97,7 @@
                     </p>
                     <a class="btn btn-primary"
                        th:href="@{/payment-dues/{id}/register-payment(id=${due.id})}">
-                        Registra incasso / pagamento
+                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Registra incasso / pagamento
                     </a>
                 </div>
                 <div class="panel" th:if="${!#lists.isEmpty(due.transactions)}" style="margin-top:24px;">

@@ -55,7 +55,7 @@
                                         <input type="hidden" name="scope" th:value="${scope}"/>
                                         <input type="hidden" name="accountId" th:value="${a.accountId()}"/>
                                         <input type="hidden" name="active" th:value="${!a.active()}"/>
-                                        <button type="submit" class="btn btn-outline-secondary btn-sm" th:text="${a.active() ? 'Disabilita' : 'Riabilita'}"></button>
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-toggle-on" aria-hidden="true"></i> <span th:text="${a.active() ? 'Disabilita' : 'Riabilita'}">Cambia stato</span></button>
                                     </form>
                                 </td>
                             </tr>

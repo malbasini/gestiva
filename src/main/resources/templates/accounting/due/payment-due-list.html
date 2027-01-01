@@ -11,35 +11,35 @@
       width: 100%;
       overflow-x: auto;
       margin-top: 22px;
-      border: 1px solid #e5eaf0;
+      border: 1px solid var(--bs-border-color, var(--border));
       border-radius: 12px;
       -webkit-overflow-scrolling: touch;
     }
 
     .gestiva-due-table {
       width: 100%;
-      min-width: 1320px;
+      min-width: 1640px;
       margin: 0;
       border-collapse: separate;
       border-spacing: 0;
-      font-size: 13px;
+      font-size: inherit;
     }
 
     .gestiva-due-table th {
       padding: 15px 12px;
-      background: #f5f7fa;
-      color: #475569;
-      font-size: 12px;
+      background: var(--bs-tertiary-bg, var(--table-head));
+      color: var(--bs-body-color, var(--text));
+      font-size: inherit;
       font-weight: 700;
       line-height: 1.35;
       vertical-align: middle;
-      border-bottom: 1px solid #e5eaf0;
+      border-bottom: 1px solid var(--bs-border-color, var(--border));
     }
 
     .gestiva-due-table td {
       padding: 16px 12px;
       vertical-align: middle;
-      border-bottom: 1px solid #edf0f4;
+      border-bottom: 1px solid var(--bs-border-color, var(--border));
       line-height: 1.5;
     }
 
@@ -48,7 +48,7 @@
     }
 
     .gestiva-due-table tbody tr:hover td {
-      background: #f8fafc;
+      background: var(--bs-tertiary-bg, var(--table-head));
     }
 
     .gestiva-due-table .due-money {
@@ -58,9 +58,9 @@
     }
 
     .gestiva-due-table .due-residual strong {
-      color: #143b69;
+      color: var(--bs-body-color, var(--text));
       font-weight: 800;
-      font-size: 14px;
+      font-size: inherit;
     }
 
     .gestiva-due-table .due-document {
@@ -83,19 +83,19 @@
       gap: 5px;
       padding: 6px 9px;
       margin: 2px 3px 2px 0;
-      border: 1px solid #dbe4ef;
+      border: 1px solid var(--bs-border-color, var(--border));
       border-radius: 7px;
-      background: #ffffff;
-      color: #215a9b;
+      background: var(--bs-body-bg, var(--card-bg));
+      color: var(--bs-link-color, var(--primary));
       text-decoration: none;
-      font-size: 12px;
+      font-size: inherit;
       font-weight: 600;
       white-space: nowrap;
     }
 
     .gestiva-due-table .due-actions a:hover {
-      background: #eef5fc;
-      border-color: #aec8e6;
+      background: var(--bs-tertiary-bg, var(--table-head));
+      border-color: var(--bs-secondary-border-subtle, var(--border));
       text-decoration: none;
     }
 
@@ -104,18 +104,37 @@
       white-space: nowrap;
     }
 
-    @media (max-width: 900px) {
-      .gestiva-due-table {
-        min-width: 1250px;
-      }
+
+  
+    /* C.02.UI.001B: full card width; scroll only inside the table. */
+    .accounting-due-main,
+    .accounting-due-main > .page,
+    .accounting-due-main > .page > .card {
+      min-width: 0;
+      box-sizing: border-box;
     }
+    .accounting-due-main > .page { max-width: none; }
+    .gestiva-due-table-wrap { min-width: 0; max-width: 100%; width: 100%; overflow-x: auto; }
+    .gestiva-due-table { table-layout: auto; }
+    .gestiva-due-table th { white-space: nowrap; }
+    .gestiva-due-table th:nth-child(2),
+    .gestiva-due-table td:nth-child(2):not([colspan]) { min-width: 230px; max-width: 420px; overflow-wrap: anywhere; }
+    .gestiva-due-table th:nth-child(3),
+    .gestiva-due-table td:nth-child(3) { min-width: 130px; }
+    .gestiva-due-table th:nth-child(4),
+    .gestiva-due-table th:nth-child(5),
+    .gestiva-due-table td:nth-child(4),
+    .gestiva-due-table td:nth-child(5) { min-width: 120px; white-space: nowrap; }
+    .gestiva-due-table .due-money { min-width: 125px; }
+    .gestiva-due-table td.due-actions { display: table-cell; min-width: 250px; white-space: normal; }
+    .gestiva-due-table .badge { font-size: .875em; }
   </style>
 </head>
 <body>
 <div class="app-shell">
   <div th:replace="~{fragments/layout :: appHeader}"></div>
 
-  <main class="app-main">
+  <main class="app-main accounting-due-main">
     <div class="page">
       <div class="card">
         <div th:replace="~{fragments/layout :: flashMessages}"></div>

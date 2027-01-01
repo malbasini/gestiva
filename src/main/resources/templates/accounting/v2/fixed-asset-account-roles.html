@@ -57,35 +57,35 @@
                        th:class="${selectedRole.name() == 'ASSET'
                            ? 'btn btn-primary'
                            : 'btn btn-outline-primary'}">
-                        Immobilizzazioni
+                        <i class="bi bi-box-seam" aria-hidden="true"></i> Immobilizzazioni
                     </a>
 
                     <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='FUND')}"
                        th:class="${selectedRole.name() == 'FUND'
                            ? 'btn btn-primary'
                            : 'btn btn-outline-primary'}">
-                        Fondo ammortamento
+                        <i class="bi bi-piggy-bank" aria-hidden="true"></i> Fondo ammortamento
                     </a>
 
                     <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='EXPENSE')}"
                        th:class="${selectedRole.name() == 'EXPENSE'
                            ? 'btn btn-primary'
                            : 'btn btn-outline-primary'}">
-                        Costi di ammortamento
+                        <i class="bi bi-calculator" aria-hidden="true"></i> Costi di ammortamento
                     </a>
 
                     <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='GAIN')}"
                        th:class="${selectedRole.name() == 'GAIN'
                            ? 'btn btn-primary'
                            : 'btn btn-outline-primary'}">
-                        Plusvalenze
+                        <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Plusvalenze
                     </a>
 
                     <a th:href="@{/v2/accounts/fixed-assets/account-roles(role='LOSS')}"
                        th:class="${selectedRole.name() == 'LOSS'
                            ? 'btn btn-primary'
                            : 'btn btn-outline-primary'}">
-                        Minusvalenze
+                        <i class="bi bi-graph-down-arrow" aria-hidden="true"></i> Minusvalenze
                     </a>
 
                 </nav>

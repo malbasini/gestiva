@@ -201,8 +201,7 @@
                                     <div class="fa-master-action-stack">
                                         <span class="fa-status-chip" th:classappend="${asset.masterPresent() ? 'is-active' : 'is-inactive'}" th:text="${asset.masterPresent() ? 'Presente' : 'Da completare'}"></span>
                                         <a class="btn btn-outline-primary btn-sm"
-                                           th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.assetId()})}"
-                                           th:text="${asset.masterPresent() ? 'Apri scheda' : 'Completa scheda'}"></a>
+                                           th:href="@{/v2/accounts/fixed-assets/master/detail(assetId=${asset.assetId()})}"><i class="bi bi-card-text" aria-hidden="true"></i> <span th:text="${asset.masterPresent() ? 'Apri scheda' : 'Completa scheda'}">Scheda cespite</span></a>
                                     </div>
                                 </td>
                             </tr>
@@ -219,7 +218,7 @@
                     <a th:if="${result.pageIndex() > 0}"
                        class="btn btn-outline-secondary"
                        th:href="@{/v2/accounts/fixed-assets/master(page=${result.pageIndex()-1},query=${filter.query()},categoryId=${filter.categoryId()},status=${filter.masterStatus().name()})}">
-                        Precedente
+                        <i class="bi bi-chevron-left" aria-hidden="true"></i> Precedente
                     </a>
 
                     <span th:text="${'Pagina ' + (result.pageIndex()+1)}"></span>
@@ -227,7 +226,7 @@
                     <a th:if="${result.hasNext()}"
                        class="btn btn-outline-secondary"
                        th:href="@{/v2/accounts/fixed-assets/master(page=${result.pageIndex()+1},query=${filter.query()},categoryId=${filter.categoryId()},status=${filter.masterStatus().name()})}">
-                        Successiva
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i> Successiva
                     </a>
 
                 </nav>

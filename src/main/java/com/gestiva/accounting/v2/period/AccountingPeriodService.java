@@ -46,8 +46,20 @@ public class AccountingPeriodService {
 
     @Transactional(readOnly = true)
     public Calendar calendar(int year) {
+        return calendarInScope(year, scope());
+    }
+
+    @Transactional(readOnly = true)
+    public Calendar calendarForScope(int year, long tenant, long company) {
+        Scope current = scope();
+        if (current.tenant() != tenant || current.company() != company) {
+            throw new BusinessException("La società attiva è cambiata. Ricarica la pagina.");
+        }
+        return calendarInScope(year, current);
+    }
+
+    private Calendar calendarInScope(int year, Scope scope) {
         verifyYear(year);
-        Scope scope = scope();
         LocalDate first = LocalDate.of(year, 1, 1);
         LocalDate last = LocalDate.of(year, 12, 31);
         Set<YearMonth> closedMonths = jdbc.query("""
@@ -109,6 +121,7 @@ public class AccountingPeriodService {
         Scope scope = new Scope(tenantId, companyId);
         // Keep the period stable until the posting commits, including months with no status row.
         lockCompany(scope, false);
+        AccountingFiscalYearService.requireOpenLocked(jdbc, tenantId, companyId, date.getYear());
         YearMonth month = YearMonth.from(date);
         if (isClosed(scope, month.atDay(1))) {
             throw new BusinessException("Il periodo contabile di " + month.format(MONTH) + " è chiuso.");

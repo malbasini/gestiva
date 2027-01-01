@@ -11,36 +11,36 @@
       width: 100%;
       overflow-x: auto;
       margin-top: 22px;
-      border: 1px solid #e5eaf0;
+      border: 1px solid var(--bs-border-color, var(--border));
       border-radius: 12px;
       -webkit-overflow-scrolling: touch;
     }
 
     .gestiva-journal-table {
       width: 100%;
-      min-width: 1190px;
+      min-width: 1440px;
       margin: 0;
       border-collapse: separate;
       border-spacing: 0;
-      font-size: 13px;
+      font-size: inherit;
     }
 
     .gestiva-journal-table th {
       padding: 14px 12px;
-      background: #f5f7fa;
-      color: #475569;
-      font-size: 12px;
+      background: var(--bs-tertiary-bg, var(--table-head));
+      color: var(--bs-body-color, var(--text));
+      font-size: inherit;
       font-weight: 700;
       white-space: nowrap;
       vertical-align: middle;
-      border-bottom: 1px solid #e5eaf0;
+      border-bottom: 1px solid var(--bs-border-color, var(--border));
     }
 
     .gestiva-journal-table td {
       padding: 14px 12px;
       vertical-align: middle;
       line-height: 1.45;
-      border-bottom: 1px solid #edf0f4;
+      border-bottom: 1px solid var(--bs-border-color, var(--border));
     }
 
     .gestiva-journal-table tbody tr:last-child td {
@@ -48,13 +48,13 @@
     }
 
     .gestiva-journal-table tbody tr:hover td {
-      background: #f8fafc;
+      background: var(--bs-tertiary-bg, var(--table-head));
     }
 
     .gestiva-journal-table .journal-number {
       white-space: nowrap;
       font-weight: 700;
-      color: #223b58;
+      color: var(--bs-body-color, var(--text));
       min-width: 95px;
     }
 
@@ -72,7 +72,7 @@
       min-width: 310px;
       max-width: 520px;
       overflow-wrap: anywhere;
-      color: #334155;
+      color: var(--bs-body-color, var(--text));
     }
 
     .gestiva-journal-table th.journal-money,
@@ -84,7 +84,7 @@
 
     .gestiva-journal-table td.journal-money {
       font-weight: 650;
-      color: #143b69;
+      color: var(--bs-body-color, var(--text));
     }
 
     .gestiva-journal-table .journal-status {
@@ -95,16 +95,16 @@
       display: inline-block;
       padding: 6px 10px;
       border-radius: 999px;
-      background: #e8f7ee;
-      color: #187449;
-      font-size: 11px;
+      background: var(--bs-success-bg-subtle, var(--success-bg));
+      color: var(--bs-success-text-emphasis, var(--success-text));
+      font-size: .875em;
       font-weight: 700;
       line-height: 1.3;
     }
 
     .gestiva-journal-table .journal-status-label.draft {
-      background: #f1f3f6;
-      color: #596579;
+      background: var(--bs-secondary-bg, var(--table-head));
+      color: var(--bs-secondary-color, var(--muted));
     }
 
     .gestiva-journal-table td.journal-actions {
@@ -119,27 +119,46 @@
       align-items: center;
       gap: 5px;
       padding: 6px 10px;
-      border: 1px solid #dbe4ef;
+      border: 1px solid var(--bs-border-color, var(--border));
       border-radius: 7px;
-      background: #ffffff;
-      color: #215a9b;
+      background: var(--bs-body-bg, var(--card-bg));
+      color: var(--bs-link-color, var(--primary));
       text-decoration: none;
-      font-size: 12px;
+      font-size: inherit;
       font-weight: 600;
       white-space: nowrap;
     }
 
     .gestiva-journal-table .journal-actions a:hover {
-      background: #eef5fc;
-      border-color: #aec8e6;
+      background: var(--bs-tertiary-bg, var(--table-head));
+      border-color: var(--bs-secondary-border-subtle, var(--border));
       text-decoration: none;
     }
+  
+    /* C.02.UI.001B: full card width; scroll only inside the table. */
+    .accounting-journal-main,
+    .accounting-journal-main > .page,
+    .accounting-journal-main > .page > .card {
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .accounting-journal-main > .page { max-width: none; }
+    .gestiva-journal-table-wrap { min-width: 0; max-width: 100%; width: 100%; overflow-x: auto; }
+    .gestiva-journal-table { table-layout: auto; }
+    .gestiva-journal-table th { white-space: nowrap; }
+    .gestiva-journal-table .journal-number { min-width: 125px; }
+    .gestiva-journal-table .journal-date { min-width: 125px; }
+    .gestiva-journal-table .journal-causal { min-width: 200px; }
+    .gestiva-journal-table .journal-description { min-width: 350px; max-width: 560px; }
+    .gestiva-journal-table .journal-money { min-width: 135px; }
+    .gestiva-journal-table .journal-status { min-width: 135px; }
+    .gestiva-journal-table td.journal-actions { min-width: 135px; }
   </style>
 </head>
 <body>
 <div class="app-shell">
   <div th:replace="~{fragments/layout :: appHeader}"></div>
-  <main class="app-main">
+  <main class="app-main accounting-journal-main">
     <div class="page">
       <div th:replace="~{fragments/layout :: flashMessages}"></div>
       <div class="card">
@@ -151,10 +170,10 @@
           </div>
           <div class="page-header-right">
             <a class="btn btn-outline-secondary" th:href="@{/accounting/trial-balance}">
-              <span>Bilancino</span>
+              <i class="bi bi-calculator" aria-hidden="true"></i> <span>Bilancino</span>
             </a>
             <a class="btn btn-outline-success" th:href="@{/accounting/financial-summary}">
-              <span>Situazione contabile</span>
+              <i class="bi bi-bar-chart" aria-hidden="true"></i> <span>Situazione contabile</span>
             </a>
             <a class="btn btn-outline-primary" th:href="@{/v2/journal-entries/new}">
               <i class="bi bi-plus-lg"></i>

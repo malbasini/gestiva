@@ -88,7 +88,7 @@
                         <div th:if="${line.assetId() != null}" class="d-flex flex-wrap align-items-center gap-2">
                             <span class="fa-status-chip is-active">Già capitalizzata</span>
                             <a class="btn btn-outline-primary btn-sm"
-                               th:href="@{/v2/accounts/fixed-assets(assetId=${line.assetId()})}">Vai al cespite</a>
+                               th:href="@{/v2/accounts/fixed-assets(assetId=${line.assetId()})}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Vai al cespite</a>
                         </div>
                         <form th:if="${line.assetId() == null and !#lists.isEmpty(activeCategories)}"
                               th:action="@{/v2/accounts/fixed-assets/capitalize}"
@@ -220,7 +220,7 @@
                             <input type="hidden" name="number" th:value="${quota.number()}"/>
                             <span th:text="${'Quota ' + quota.number() + ' · ' + #temporals.format(quota.date(), 'dd/MM/yyyy') + ' · '
                                            + #numbers.formatDecimal(quota.amount(), 1, 'POINT', 2, 'COMMA') + ' €'}"></span>
-                            <button class="btn btn-primary" type="submit">Registra quota</button>
+                            <button class="btn btn-primary" type="submit"><i class="bi bi-check-circle" aria-hidden="true"></i> Registra quota</button>
                         </form>
                     </div>
                     <p th:if="${result.next() == null and asset.disposal() == null}" class="muted">Piano completato.</p>
@@ -249,7 +249,7 @@
                             <form th:action="@{/v2/accounts/fixed-assets/disposal/reverse}" method="post">
                                 <input type="hidden" name="assetId" th:value="${asset.id()}"/>
                                 <input type="hidden" name="entryId" th:value="${disposal.entryId()}"/>
-                                <button class="btn btn-outline-danger" type="submit">Conferma storno dismissione</button>
+                                <button class="btn btn-outline-danger" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Conferma storno dismissione</button>
                             </form>
                         </details>
                     </div>
@@ -287,7 +287,7 @@
                                 <input class="form-control" id="disposal-date" type="date" name="date" required
                                        th:min="${result.earliestDisposalDate()}" max="9999-12-31"/>
                             </div>
-                            <button class="btn btn-outline-danger" type="submit">Registra dismissione</button>
+                            <button class="btn btn-outline-danger" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Registra dismissione</button>
                         </form>
                     </details>
                     <div th:unless="${#lists.isEmpty(result.posted())}" class="table-responsive">
@@ -314,7 +314,7 @@
                                           th:action="@{/v2/accounts/fixed-assets/depreciation/reverse}" method="post">
                                         <input type="hidden" name="assetId" th:value="${asset.id()}"/>
                                         <input type="hidden" name="entryId" th:value="${quota.entryId()}"/>
-                                        <button class="btn btn-outline-danger btn-sm" type="submit">Storna ultima quota</button>
+                                        <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Storna ultima quota</button>
                                     </form>
                                 </td>
                             </tr>
@@ -377,9 +377,9 @@
                 </div>
                 <nav th:if="${pageIndex > 0 or result.hasNext()}" class="d-flex gap-2" aria-label="Pagine del registro">
                     <a th:if="${pageIndex > 0}" class="btn btn-outline-secondary btn-sm"
-                       th:href="@{/v2/accounts/fixed-assets(page=${pageIndex - 1})}">Precedente</a>
+                       th:href="@{/v2/accounts/fixed-assets(page=${pageIndex - 1})}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Precedente</a>
                     <a th:if="${result.hasNext()}" class="btn btn-outline-secondary btn-sm"
-                       th:href="@{/v2/accounts/fixed-assets(page=${pageIndex + 1})}">Successiva</a>
+                       th:href="@{/v2/accounts/fixed-assets(page=${pageIndex + 1})}"><i class="bi bi-chevron-right" aria-hidden="true"></i> Successiva</a>
                 </nav>
             </div>
         </div>
