@@ -6,6 +6,7 @@ import com.gestiva.security.usercontext.TenantContext;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -46,7 +47,13 @@ public class AccountingFiscalYearService {
     }
 
     public record Overview(long tenantId, long companyId, FiscalYear selected,
-                           List<FiscalYear> configured, List<FiscalEvent> events) {}
+                           List<FiscalYear> configured, List<FiscalEvent> events) {
+        // The latest audit event supplies the expected version to the form.
+        // The write path checks it against the locked, authoritative year row.
+        public long selectedVersion() {
+            return selected.configured() && !events.isEmpty() ? events.getFirst().version() : -1L;
+        }
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Overview overview(int year) {
@@ -175,6 +182,105 @@ public class AccountingFiscalYearService {
                      state_version, actor_user_id, actor_name, reason)
                 VALUES (?, ?, ?, 'CREATED', NULL, 'OPEN', 0, ?, ?, ?)
                 """, tenant, company, year, user.getUserId(), actor, explanation);
+        if (recorded != 1) {
+            throw new BusinessException("Registrazione evento esercizio contabile non riuscita.");
+        }
+        return true;
+    }
+
+    private record VersionedState(State state, long version) {}
+
+    @Transactional
+    public boolean changeStateForScope(int year, boolean closed, long expectedVersion,
+                                       String reason, Long expectedTenant, Long expectedCompany) {
+        var user = tenantContext.getCurrentUserOrNull();
+        if (user == null || user.getUserId() == null || user.getUserId() <= 0
+                || user.getAuthorities().stream().noneMatch(r -> "ROLE_ADMIN".equals(r.getAuthority()))) {
+            throw new AccessDeniedException("Solo un amministratore può chiudere o riaprire un esercizio contabile.");
+        }
+        Long tenant = tenantContext.getCurrentTenantId();
+        Long company = companyContext.requireCurrentCompanyId();
+        if (tenant == null || tenant <= 0 || !tenant.equals(user.getTenantId())) {
+            throw new AccessDeniedException("Organizzazione non autorizzata.");
+        }
+        if (company == null || company <= 0) {
+            throw new BusinessException("Società contabile non disponibile.");
+        }
+        if (!tenant.equals(expectedTenant) || !company.equals(expectedCompany)) {
+            throw new BusinessException("La società attiva è cambiata. Ricarica la pagina.");
+        }
+        if (year < 1000 || year > 9999) {
+            throw new BusinessException("Indica un anno da 1000 a 9999.");
+        }
+        if (expectedVersion < 0) {
+            throw new BusinessException("Versione dell'esercizio non valida. Ricarica la pagina.");
+        }
+        String explanation = reason == null ? "" : reason.strip();
+        if (explanation.isBlank() || explanation.length() > 500) {
+            throw new BusinessException("Indica una motivazione da 1 a 500 caratteri.");
+        }
+        String actor = user.getEmail() == null ? "" : user.getEmail().strip();
+        if (actor.isBlank() || actor.length() > 255) {
+            throw new BusinessException("Identità dell'operatore non valida.");
+        }
+
+        // The same company row serializes all monthly/annual writers against posting.
+        List<Long> companies = jdbc.queryForList("""
+                SELECT id FROM company WHERE tenant_id=? AND id=? FOR UPDATE
+                """, Long.class, tenant, company);
+        if (companies.size() != 1 || !company.equals(companies.getFirst())) {
+            throw new BusinessException("Società contabile non disponibile.");
+        }
+        var rows = jdbc.query("""
+                SELECT state, state_version FROM accounting_fiscal_year
+                WHERE tenant_id=? AND company_id=? AND fiscal_year=? FOR UPDATE
+                """, (rs, row) -> new VersionedState(persistedState(rs.getString("state")),
+                        rs.getLong("state_version")), tenant, company, year);
+        if (rows.size() != 1) {
+            throw new BusinessException("Configura prima l'esercizio contabile.");
+        }
+        var current = rows.getFirst();
+        if (current.version() < 0 || (current.version() == 0 && current.state() != State.OPEN)) {
+            throw new BusinessException("Versione dell'esercizio contabile non valida.");
+        }
+        State target = closed ? State.CLOSED : State.OPEN;
+        if (current.state() == target && (current.version() == expectedVersion
+                || (current.version() > 0 && current.version() - 1 == expectedVersion))) {
+            return false; // Exactly the same request, including an immediate repeat.
+        }
+        if (current.version() != expectedVersion) {
+            throw new BusinessException("L'esercizio è cambiato. Ricarica la pagina.");
+        }
+        if (current.version() == Long.MAX_VALUE) {
+            throw new BusinessException("Versione dell'esercizio contabile esaurita.");
+        }
+        if (closed) {
+            var months = jdbc.query("""
+                    SELECT month_start FROM accounting_period
+                    WHERE tenant_id=? AND company_id=? AND month_start BETWEEN ? AND ? AND closed=TRUE
+                    ORDER BY month_start FOR SHARE
+                    """, (rs, row) -> rs.getObject("month_start", LocalDate.class),
+                    tenant, company, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+            var required = IntStream.rangeClosed(1,12).mapToObj(m -> LocalDate.of(year,m,1)).toList();
+            if (!required.equals(months)) {
+                throw new BusinessException("Chiudi tutti i 12 periodi mensili prima di chiudere l'esercizio.");
+            }
+        }
+        long next = current.version() + 1;
+        int changed = jdbc.update("""
+                UPDATE accounting_fiscal_year SET state=?, state_version=?
+                WHERE tenant_id=? AND company_id=? AND fiscal_year=? AND state=? AND state_version=?
+                """, target.name(), next, tenant, company, year, current.state().name(), current.version());
+        if (changed != 1) {
+            throw new BusinessException("Modifica esercizio contabile non riuscita.");
+        }
+        int recorded = jdbc.update("""
+                INSERT INTO accounting_fiscal_year_event
+                    (tenant_id, company_id, fiscal_year, event_type, previous_state, new_state,
+                     state_version, actor_user_id, actor_name, reason)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, tenant, company, year, closed ? "CLOSED" : "REOPENED",
+                current.state().name(), target.name(), next, user.getUserId(), actor, explanation);
         if (recorded != 1) {
             throw new BusinessException("Registrazione evento esercizio contabile non riuscita.");
         }

@@ -49,6 +49,23 @@ public class AccountingPeriodController {
         return "redirect:/v2/accounts/periods";
     }
 
+    @PostMapping("/settings/accounting-fiscal-years/state")
+    public String changeFiscalYear(@RequestParam int year, @RequestParam boolean closed,
+                                    @RequestParam long version, @RequestParam Long tenantId,
+                                    @RequestParam Long companyId, @RequestParam String reason,
+                                    RedirectAttributes redirect) {
+        if (year >= 1000 && year <= 9999) redirect.addAttribute("year", year);
+        try {
+            boolean changed = years.changeStateForScope(year, closed, version, reason, tenantId, companyId);
+            redirect.addFlashAttribute("successMessage", closed
+                    ? (changed ? "Esercizio contabile chiuso." : "Esercizio già chiuso; nessuna modifica.")
+                    : (changed ? "Esercizio contabile riaperto." : "Esercizio già aperto; nessuna modifica."));
+        } catch (BusinessException error) {
+            redirect.addFlashAttribute("errorMessage", error.getMessage());
+        }
+        return "redirect:/v2/accounts/periods";
+    }
+
     @PostMapping("/settings/accounting-periods")
     public String changeState(@RequestParam String month, @RequestParam boolean closed,
                               @RequestParam String reason, RedirectAttributes redirect) {

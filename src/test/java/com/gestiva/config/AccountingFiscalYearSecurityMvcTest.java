@@ -140,4 +140,42 @@ class AccountingFiscalYearSecurityMvcTest {
                 .andExpect(status().is3xxRedirection());
         verifyNoInteractions(years,periods);
     }
+
+    private MockHttpServletRequestBuilder transition(boolean closed) {
+        return post("/settings/accounting-fiscal-years/state").param("year","2027")
+                .param("closed",Boolean.toString(closed)).param("version","0").param("tenantId","2")
+                .param("companyId","4").param("reason","synthetic");
+    }
+
+    @Test void adminWithCsrfCanClose() throws Exception {
+        when(years.changeStateForScope(2027,true,0L,"synthetic",2L,4L)).thenReturn(true);
+        mvc.perform(transition(true).with(user("admin").roles("ADMIN")).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/v2/accounts/periods?year=2027"))
+                .andExpect(flash().attribute("successMessage","Esercizio contabile chiuso."));
+        verify(years).changeStateForScope(2027,true,0L,"synthetic",2L,4L);
+    }
+
+    @Test void accountingCannotReopenEvenWithCsrf() throws Exception {
+        mvc.perform(transition(false).with(user("accounting").roles("ACCOUNTING")).with(csrf()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(years,periods);
+    }
+
+    @Test void adminWithoutCsrfCannotClose() throws Exception {
+        mvc.perform(transition(true).with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
+        verifyNoInteractions(years,periods);
+    }
+
+    @Test void adminWithInvalidCsrfCannotReopen() throws Exception {
+        mvc.perform(transition(false).with(user("admin").roles("ADMIN")).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(years,periods);
+    }
+
+    @Test void adminWithCsrfCanReopen() throws Exception {
+        when(years.changeStateForScope(2027,false,0L,"synthetic",2L,4L)).thenReturn(true);
+        mvc.perform(transition(false).with(user("admin").roles("ADMIN")).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attribute("successMessage","Esercizio contabile riaperto."));
+        verify(years).changeStateForScope(2027,false,0L,"synthetic",2L,4L);
+    }
 }

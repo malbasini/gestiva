@@ -18,18 +18,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AccountingFiscalYearTemplateTest {
     private static final String CREATE="action=\"/settings/accounting-fiscal-years\"";
+    private static final String TRANSITION="action=\"/settings/accounting-fiscal-years/state\"";
     private static final String MONTHLY="action=\"/settings/accounting-periods\"";
     private static final String EVIL="<script>alert(1)</script>";
 
     private String render(AccountingFiscalYearService.State state, boolean admin, boolean history) {
+        return render(state,admin,history,false);
+    }
+
+    private String render(AccountingFiscalYearService.State state, boolean admin, boolean history, boolean allClosed) {
         var selected=new AccountingFiscalYearService.FiscalYear(2027,state);
         var configured=selected.configured()?List.of(selected):List.<AccountingFiscalYearService.FiscalYear>of();
-        var events=history?List.of(new AccountingFiscalYearService.FiscalEvent("CREATED",0,
+        var events=history?List.of(new AccountingFiscalYearService.FiscalEvent(state==AccountingFiscalYearService.State.CLOSED?"CLOSED":"CREATED",state==AccountingFiscalYearService.State.CLOSED?1:0,
                 "synthetic@example.invalid",EVIL,LocalDateTime.of(2027,1,1,10,30))):
                 List.<AccountingFiscalYearService.FiscalEvent>of();
         var overview=new AccountingFiscalYearService.Overview(2,4,selected,configured,events);
         var months=IntStream.rangeClosed(1,12)
-                .mapToObj(m->new AccountingPeriodService.Period(YearMonth.of(2027,m),m==2)).toList();
+                .mapToObj(m->new AccountingPeriodService.Period(YearMonth.of(2027,m),allClosed || m==2)).toList();
         var calendar=new AccountingPeriodService.Calendar(2027,months,List.of());
         try(var app=new StaticApplicationContext()){
             app.refresh();
@@ -87,13 +92,38 @@ class AccountingFiscalYearTemplateTest {
         assertTrue(html.contains(MONTHLY));
     }
 
-    @Test void closedYearExplainsAnnualBlockWithoutAnnualReopen() {
+    @Test void closedYearWithoutAuditVersionHasNoMutationForms() {
         String html=render(AccountingFiscalYearService.State.CLOSED,true,false);
         assertTrue(html.contains("Registrazioni bloccate per l’intero esercizio"));
         assertTrue(html.contains("Chiuso"));
         assertFalse(html.contains(CREATE));
         assertFalse(html.contains("Riapri esercizio"));
         assertFalse(html.contains("Chiudi esercizio"));
-        assertTrue(html.contains(MONTHLY));
+        assertFalse(html.contains(TRANSITION));
+        assertFalse(html.contains(MONTHLY));
+    }
+
+    @Test void openYearWithAllMonthsClosedShowsScopedCloseForm(){
+        String html=render(AccountingFiscalYearService.State.OPEN,true,true,true);
+        assertTrue(html.contains(TRANSITION));
+        assertTrue(html.contains("Chiudi esercizio"));
+        assertTrue(html.contains("name=\"version\" value=\"0\""));
+        assertTrue(html.contains("name=\"tenantId\" value=\"2\""));
+        assertTrue(html.contains("name=\"companyId\" value=\"4\""));
+    }
+
+    @Test void openYearWithOpenMonthsDoesNotShowCloseForm(){
+        String html=render(AccountingFiscalYearService.State.OPEN,true,true);
+        assertFalse(html.contains(TRANSITION));
+        assertTrue(html.contains("chiudi tutti i 12 periodi mensili"));
+    }
+
+    @Test void closedYearShowsOnlyAnnualReopenForAdministrator(){
+        String html=render(AccountingFiscalYearService.State.CLOSED,true,true,true);
+        assertTrue(html.contains(TRANSITION));
+        assertTrue(html.contains("Riapri esercizio"));
+        assertTrue(html.contains("name=\"version\" value=\"1\""));
+        assertFalse(html.contains(MONTHLY));
+        assertFalse(render(AccountingFiscalYearService.State.CLOSED,false,true,true).contains(TRANSITION));
     }
 }

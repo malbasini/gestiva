@@ -2,7 +2,7 @@
 <html lang="it" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"/>
-    <title>Periodi contabili</title>
+    <title>Esercizi e periodi contabili</title>
     <link rel="stylesheet" th:href="@{/css/app.css}"/>
 </head>
 <body>
@@ -50,6 +50,29 @@
                             <input class="form-control" id="fiscal-reason" name="reason" maxlength="500" required/>
                         </div>
                         <button class="btn btn-outline-primary" type="submit"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Crea esercizio</button>
+                    </form>
+                    <p class="muted" th:if="${canManagePeriods and fiscalPage.selected().configured() and fiscalPage.selected().permitsPosting() and !calendar.allClosed()}">
+                        Per chiudere l’esercizio, chiudi tutti i 12 periodi mensili.
+                    </p>
+                    <p class="text-danger" th:if="${canManagePeriods and fiscalPage.selected().configured() and fiscalPage.selectedVersion() lt 0}">
+                        Versione dell’esercizio non disponibile: nessuna modifica consentita.
+                    </p>
+                    <form th:if="${canManagePeriods and fiscalPage.selected().configured() and fiscalPage.selectedVersion() ge 0 and (!fiscalPage.selected().permitsPosting() or calendar.allClosed())}"
+                          th:action="@{/settings/accounting-fiscal-years/state}" method="post"
+                          class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                        <input type="hidden" name="year" th:value="${fiscalPage.selected().year()}"/>
+                        <input type="hidden" name="tenantId" th:value="${fiscalPage.tenantId()}"/>
+                        <input type="hidden" name="companyId" th:value="${fiscalPage.companyId()}"/>
+                        <input type="hidden" name="version" th:value="${fiscalPage.selectedVersion()}"/>
+                        <input type="hidden" name="closed" th:value="${fiscalPage.selected().permitsPosting()}"/>
+                        <div style="width: 100%; max-width: 32rem">
+                            <label class="form-label" for="fiscal-state-reason">Motivazione</label>
+                            <input class="form-control" id="fiscal-state-reason" name="reason" maxlength="500" required/>
+                        </div>
+                        <button class="btn" th:classappend="${fiscalPage.selected().permitsPosting() ? 'btn-outline-danger' : 'btn-outline-primary'}" type="submit">
+                            <i class="bi" th:classappend="${fiscalPage.selected().permitsPosting() ? 'bi-lock' : 'bi-unlock'}" aria-hidden="true"></i>
+                            <span th:text="${fiscalPage.selected().permitsPosting() ? 'Chiudi esercizio' : 'Riapri esercizio'}"></span>
+                        </button>
                     </form>
                     <h3 class="h6">Esercizi configurati</h3>
                     <p class="muted" th:if="${#lists.isEmpty(fiscalPage.configured())}">Nessun esercizio configurato.</p>
@@ -100,8 +123,9 @@
                                       th:text="${period.closed() ? 'Chiuso' : 'Aperto'}"></span>
                             </td>
                             <td th:if="${canManagePeriods}">
-                                <details>
-                                    <summary th:text="${period.closed() ? 'Riapri periodo' : 'Chiudi periodo'}"></summary>
+                                <span class="muted" th:unless="${fiscalPage.selected().permitsPosting()}">Esercizio chiuso</span>
+                                <details th:if="${fiscalPage.selected().permitsPosting()}">
+                                    <summary><i class="bi" th:classappend="${period.closed() ? 'bi-unlock' : 'bi-lock'}" aria-hidden="true"></i> <span th:text="${period.closed() ? 'Riapri periodo' : 'Chiudi periodo'}"></span></summary>
                                     <form th:action="@{/settings/accounting-periods}" method="post" class="mt-2">
                                         <input type="hidden" name="month" th:value="${period.month()}"/>
                                         <input type="hidden" name="closed" th:value="${!period.closed()}"/>

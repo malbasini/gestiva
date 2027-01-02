@@ -30,7 +30,13 @@ public class AccountingPeriodService {
         public String periodLabel() { return month.format(MONTH); }
     }
 
-    public record Calendar(int year, List<Period> periods, List<Event> history) {}
+    public record Calendar(int year, List<Period> periods, List<Event> history) {
+        public boolean allClosed() {
+            return periods.size() == 12 && periods.stream().allMatch(Period::closed)
+                    && periods.stream().map(Period::month).collect(Collectors.toSet())
+                    .equals(IntStream.rangeClosed(1,12).mapToObj(m -> YearMonth.of(year,m)).collect(Collectors.toSet()));
+        }
+    }
 
     private record Scope(long tenant, long company) {}
 
@@ -97,6 +103,9 @@ public class AccountingPeriodService {
             throw new AccessDeniedException("Organizzazione non autorizzata.");
         }
         lockCompany(scope, true);
+        if (!closed) {
+            AccountingFiscalYearService.requireOpenLocked(jdbc, scope.tenant(), scope.company(), month.getYear());
+        }
         LocalDate start = month.atDay(1);
         if (isClosed(scope, start) == closed) {
             return false;

@@ -136,4 +136,23 @@ class AccountingFiscalYearWebTest {
         when(years.createForScope(2027,"test",2L,4L)).thenThrow(new AccessDeniedException("Denied"));
         assertThrows(AccessDeniedException.class,()->controller.createFiscalYear(2027,2L,4L,"test",new RedirectAttributesModelMap()));
     }
+
+    @Test void duplicateTransitionDoesNotReportNewClosure(){
+        var redirect=new RedirectAttributesModelMap();
+        controller.changeFiscalYear(2026,true,0L,2L,4L,"test",redirect);
+        assertEquals("Esercizio già chiuso; nessuna modifica.",redirect.getFlashAttributes().get("successMessage"));
+    }
+
+    @Test void transitionBusinessErrorMaintainsSelectedYear(){
+        when(years.changeStateForScope(2026,true,0L,"test",2L,4L)).thenThrow(new BusinessException("Periodi aperti"));
+        var redirect=new RedirectAttributesModelMap();
+        assertEquals("redirect:/v2/accounts/periods",controller.changeFiscalYear(2026,true,0L,2L,4L,"test",redirect));
+        assertEquals("2026",redirect.get("year"));
+        assertEquals("Periodi aperti",redirect.getFlashAttributes().get("errorMessage"));
+    }
+
+    @Test void transitionAccessDeniedIsNotSwallowed(){
+        when(years.changeStateForScope(2026,false,1L,"test",2L,4L)).thenThrow(new AccessDeniedException("Denied"));
+        assertThrows(AccessDeniedException.class,()->controller.changeFiscalYear(2026,false,1L,2L,4L,"test",new RedirectAttributesModelMap()));
+    }
 }
